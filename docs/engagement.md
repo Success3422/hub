@@ -164,10 +164,24 @@ exists at most once per missed week however often the sweep runs.
 
 Triggers:
 
+- **Production (free tier):** `POST /jobs/streak-breaks` on hub-api
+  (Render), pinged every Monday 07:00 Africa/Lagos by a Muse
+  schedule. Guarded by the `JOB_SECRET` Render env var, sent as the
+  `x-job-secret` header (401 without/with a wrong secret, 503 if
+  unset). Sweeps all verified churches, approved members only, same
+  logic and alert doc ids as the Cloud Function below, so the two
+  dedupe against each other. Returns
+  `{churches, created, skipped, failed}`; re-running creates 0.
+  The secret lives only in Render's env and in
+  `~/.config/hub-job-secret` (chmod 600) on Shay's Muse machine for
+  the Monday ping; it is never committed or sent in chat. Rotate by
+  generating a new value, updating both places, and redeploying.
+  Render free tier sleeping is fine: the ping wakes the service.
 - `scheduledStreakBreakCheck`: every Monday 07:00 Africa/Lagos,
-  across verified churches. (Cloud Functions run in the emulator on
-  the free plan, so until Blaze this fires when the emulator runs;
-  the callable below covers manual/demo use.)
+  across verified churches. Fallback only: Cloud Functions run in
+  the emulator on the free plan, so until Blaze this fires only
+  when the emulator runs; the hub-api job above is what actually
+  runs in production.
 - `checkStreakBreaksNow({churchId})`: callable for group leaders
   and admins. Returns `{created, alerts: [{memberId, streakKind,
   previousStreak, missedWeek}]}`.

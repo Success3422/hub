@@ -1,6 +1,7 @@
-# Hub API on Render's free tier: the public Paystack webhook endpoint.
-# Firebase Spark (free, no card) cannot deploy Cloud Functions, so the
-# webhook lives here; everything else runs in functions/ via emulator.
+# Hub API on Render's free tier: the public Paystack webhook endpoint
+# plus the Monday streak-break sweep job. Firebase Spark (free, no
+# card) cannot deploy Cloud Functions, so both live here; everything
+# else runs in functions/ via emulator.
 services:
   - type: web
     name: hub-api
@@ -15,3 +16,5 @@ services:
         sync: false # Paystack TEST secret key (sk_test_...), set in dashboard
       - key: GOOGLE_APPLICATION_CREDENTIALS_JSON
         sync: false # Firebase service-account JSON as one string, set in dashboard
+      - key: JOB_SECRET
+        sync: false # guards POST /jobs/streak-breaks (x-job-secret header)

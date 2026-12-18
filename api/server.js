@@ -14,13 +14,24 @@
  *                                string. Without it the server still
  *                                boots and /healthz passes; the webhook
  *                                returns 503 until it is configured.
+ *   JOB_SECRET                   Guards POST /jobs/streak-breaks
+ *                                (x-job-secret header). Without it
+ *                                the job endpoint returns 503.
  *   PORT                         Provided by Render.
+ *
+ * Jobs: POST /jobs/streak-breaks runs the Monday streak-broken
+ * sweep in production (the Cloud Function version only runs in the
+ * emulator on Spark). Pinged Mondays 07:00 Africa/Lagos; see
+ * docs/engagement.md.
  */
 const http = require("http");
 const {verifyPaystackSignature, giftRecordingDecision} = require("./logic");
+const {verifyJobSecret, weekKeyForMs, streakBreakAlertsForMember} =
+  require("./streaks");
 
 const PAYSTACK_API = "https://api.paystack.co";
 const secretKey = process.env.PAYSTACK_SECRET_KEY || "";
+const jobSecret = process.env.JOB_SECRET || "";
 
 let db = null;
 let firestoreError = null;
@@ -169,6 +180,149 @@ async function handleWebhook(req, res, rawBody) {
   }
 }
 
+/**
+ * Streak-broken sweep for one church. Mirrors
+ * runStreakBreakCheckForChurch in functions/src/engagement.ts:
+ * approved members only, attendance weeks from counted services that
+ * have started (service start decides the week), giving weeks from
+ * completed gifts, deterministic alert doc ids created with create()
+ * so re-runs (or the emulator sweep) never double-alert.
+ * Returns {created, skipped} where skipped counts alerts that
+ * already existed.
+ */
+async function runStreakBreakSweepForChurch(churchId, nowMs) {
+  const {FieldValue, Timestamp} = require("firebase-admin/firestore");
+  const toMs = (value) =>
+    value instanceof Timestamp ? value.toMillis() : null;
+  const churchRef = db.collection("churches").doc(churchId);
+
+  const [servicesSnap, attendanceSnap, giftsSnap, membersSnap] =
+    await Promise.all([
+      churchRef.collection("services").get(),
+      churchRef.collection("attendance").get(),
+      churchRef.collection("gifts").where("status", "==", "completed").get(),
+      churchRef.collection("members").where("status", "==", "approved").get(),
+    ]);
+
+  const services = new Map();
+  for (const doc of servicesSnap.docs) {
+    const data = doc.data();
+    services.set(doc.id, {
+      startsAtMs: toMs(data.startsAt) ?? 0,
+      counted: data.countsTowardFollowUp !== false,
+    });
+  }
+
+  const attendanceWeeks = new Map();
+  for (const doc of attendanceSnap.docs) {
+    const data = doc.data();
+    const service = services.get(data.serviceId);
+    if (!service || !service.counted || service.startsAtMs > nowMs) continue;
+    if (!attendanceWeeks.has(data.memberId)) {
+      attendanceWeeks.set(data.memberId, new Set());
+    }
+    attendanceWeeks.get(data.memberId).add(weekKeyForMs(service.startsAtMs));
+  }
+
+  const givingWeeks = new Map();
+  for (const doc of giftsSnap.docs) {
+    const data = doc.data();
+    const createdAtMs = toMs(data.createdAt);
+    if (createdAtMs === null) continue;
+    if (!givingWeeks.has(data.memberId)) {
+      givingWeeks.set(data.memberId, new Set());
+    }
+    givingWeeks.get(data.memberId).add(weekKeyForMs(createdAtMs));
+  }
+
+  let created = 0;
+  let skipped = 0;
+  for (const memberDoc of membersSnap.docs) {
+    const memberId = memberDoc.id;
+    const alerts = streakBreakAlertsForMember(
+      memberId,
+      attendanceWeeks.get(memberId) ?? [],
+      givingWeeks.get(memberId) ?? [],
+      nowMs,
+    );
+    for (const alert of alerts) {
+      const ref = churchRef.collection("memberAlerts").doc(alert.docId);
+      try {
+        await ref.create({
+          churchId,
+          memberId,
+          type: "streakBroken",
+          streakKind: alert.streakKind,
+          previousStreak: alert.previousStreak,
+          missedWeek: alert.missedWeek,
+          title: alert.title,
+          body: alert.body,
+          status: "unread",
+          pushSent: false,
+          createdAt: FieldValue.serverTimestamp(),
+          readAt: null,
+        });
+        created++;
+      } catch (error) {
+        // Already alerted for this missed week; dedupe working.
+        if (error.code === 6) {
+          skipped++;
+          continue;
+        }
+        throw error;
+      }
+    }
+  }
+  return {created, skipped};
+}
+
+/** Sweep every verified church. One church failing does not stop others. */
+async function handleStreakBreakJob(req, res) {
+  if (!jobSecret) {
+    return send(res, 503, "Job not configured: set JOB_SECRET on Render.");
+  }
+  if (!verifyJobSecret(req.headers["x-job-secret"], jobSecret)) {
+    return send(res, 401, "Invalid job secret");
+  }
+  if (!db) {
+    return send(
+      res,
+      503,
+      "Firestore not configured: set " +
+        "GOOGLE_APPLICATION_CREDENTIALS_JSON on Render." +
+        (firestoreError ? ` Firestore init error: ${firestoreError}` : ""),
+    );
+  }
+  const nowMs = Date.now();
+  const churchesSnap = await db
+    .collection("churches")
+    .where("verified", "==", true)
+    .get();
+  let created = 0;
+  let skipped = 0;
+  let failed = 0;
+  for (const church of churchesSnap.docs) {
+    try {
+      const result = await runStreakBreakSweepForChurch(church.id, nowMs);
+      created += result.created;
+      skipped += result.skipped;
+    } catch (error) {
+      failed++;
+      console.error("Streak-break sweep failed", church.id, error.message);
+    }
+  }
+  console.log(
+    `Streak-break sweep: ${churchesSnap.size} churches, ` +
+      `${created} created, ${skipped} skipped, ${failed} failed`,
+  );
+  res.writeHead(failed > 0 ? 500 : 200, {
+    "Content-Type": "application/json",
+  });
+  return res.end(
+    JSON.stringify({churches: churchesSnap.size, created, skipped, failed}),
+  );
+}
+
 function send(res, status, body) {
   res.writeHead(status, {"Content-Type": "text/plain"});
   res.end(body);
@@ -195,6 +349,14 @@ const server = http.createServer((req, res) => {
         send(res, 500, "Processing failed");
       }),
     );
+    return;
+  }
+  if (req.method === "POST" && req.url === "/jobs/streak-breaks") {
+    req.resume(); // drain any body; the job takes no input
+    handleStreakBreakJob(req, res).catch((error) => {
+      console.error(error);
+      send(res, 500, "Job failed");
+    });
     return;
   }
   send(res, 404, "Not found");

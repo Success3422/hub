@@ -132,10 +132,14 @@ Admin SDK script; sign out/in to refresh the token.
 ## Notes
 
 - Region: functions pinned to `europe-west1`; Firestore is there too.
-- Scheduled checks (follow-ups daily 06:00, streak breaks Mondays
-  07:00 Africa/Lagos) only run when functions
-  are deployed or the pubsub emulator is running; the callable
-  `checkFollowUpsNow` / `checkStreakBreaksNow` cover the demo.
+- Scheduled checks: the streak-break sweep runs in production via
+  hub-api `POST /jobs/streak-breaks` (guarded by the `JOB_SECRET`
+  Render env var, `x-job-secret` header), pinged Mondays 07:00
+  Africa/Lagos by a Muse schedule; see docs/engagement.md. The
+  follow-up check (daily 06:00) and the scheduled streak function
+  still only run when functions are deployed or the pubsub emulator
+  is running; the callables `checkFollowUpsNow` /
+  `checkStreakBreaksNow` cover the demo.
 - If Blaze is ever added later, `firebase deploy --only functions`
   replaces the emulator + Render split with no code changes, and the
   Paystack webhook URL can point at the deployed function instead.
