@@ -17,6 +17,16 @@ ios/.symlinks/
 .firebase/
 firebase-debug.log
 firestore-debug.log
+ui-debug.log
+
+# Cloud Functions (TypeScript build output + deps)
+functions/node_modules/
+functions/lib/
+node_modules/
+
+# Emulator secrets
+functions/.secret.local
+.secret.local
 
 # Secrets: never commit real keys. Paystack secret key lives in
 # Cloud Functions config / Secret Manager only.

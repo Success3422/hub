@@ -1,0 +1,63 @@
+rules_version = '2';
+
+// Hub Storage rules.
+// - Church proof-of-registration uploads: church admin writes,
+//   super admin (verification) and that church's admins read.
+// - Expense receipt photos: treasurer/admin writes and reads.
+// Cross-service Firestore lookups resolve the caller's per-church role.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return signedIn() && request.auth.token.get('superAdmin', false) == true;
+    }
+
+    function roleOf(churchId) {
+      return firestore.get(
+        /databases/(default)/documents/churches/$(churchId)/roles/$(request.auth.uid)
+      ).data.role;
+    }
+
+    function isApprovedMember(churchId) {
+      return signedIn()
+        && firestore.get(
+          /databases/(default)/documents/churches/$(churchId)/members/$(request.auth.uid)
+        ).data.status == 'approved';
+    }
+
+    function hasRole(churchId, roles) {
+      return isApprovedMember(churchId) && roleOf(churchId) in roles;
+    }
+
+    function isImageOrPdf() {
+      return request.resource.contentType.matches('image/.*|application/pdf');
+    }
+
+    function under10Mb() {
+      return request.resource.size < 10 * 1024 * 1024;
+    }
+
+    match /churches/{churchId}/proof/{fileName} {
+      allow read: if isSuperAdmin()
+        || hasRole(churchId, ['churchAdmin', 'pastor', 'generalOverseer']);
+      allow create, update: if hasRole(churchId, ['churchAdmin', 'pastor', 'generalOverseer'])
+        && isImageOrPdf() && under10Mb();
+      allow delete: if isSuperAdmin();
+    }
+
+    match /churches/{churchId}/receipts/{fileName} {
+      allow read: if hasRole(churchId, ['treasurer', 'churchAdmin', 'pastor', 'generalOverseer']);
+      allow create, update: if hasRole(churchId, ['treasurer', 'churchAdmin', 'pastor', 'generalOverseer'])
+        && isImageOrPdf() && under10Mb();
+      allow delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

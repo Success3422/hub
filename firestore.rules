@@ -1,0 +1,217 @@
+rules_version = '2';
+
+// Hub Firestore rules.
+// Core invariant: every church-scoped document lives under
+// churches/{churchId}/... and is reachable only by approved members of
+// that church (or the Hub super admin for verification). Roles are
+// per church and stored in churches/{churchId}/roles/{uid}; a role in
+// one church grants nothing in another.
+//
+// Writes that must not be trusted to the client (gifts, roles, invites,
+// audit log, ledger approvals, attendance validation) are denied here
+// and performed by Cloud Functions with the Admin SDK, which bypasses
+// these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function isSuperAdmin() {
+      return signedIn() && request.auth.token.get('superAdmin', false) == true;
+    }
+
+    function memberDoc(churchId) {
+      return get(/databases/$(database)/documents/churches/$(churchId)/members/$(uid()));
+    }
+
+    function isApprovedMember(churchId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/churches/$(churchId)/members/$(uid()))
+        && memberDoc(churchId).data.status == 'approved';
+    }
+
+    function roleOf(churchId) {
+      return exists(/databases/$(database)/documents/churches/$(churchId)/roles/$(uid()))
+        ? get(/databases/$(database)/documents/churches/$(churchId)/roles/$(uid())).data.role
+        : 'member';
+    }
+
+    function hasRole(churchId, roles) {
+      return isApprovedMember(churchId) && roleOf(churchId) in roles;
+    }
+
+    function isChurchAdmin(churchId) {
+      return hasRole(churchId, ['churchAdmin', 'pastor', 'generalOverseer']);
+    }
+
+    function isFinance(churchId) {
+      return hasRole(churchId, ['treasurer', 'churchAdmin', 'pastor', 'generalOverseer']);
+    }
+
+    // ---- User profiles -------------------------------------------------
+    match /users/{userId} {
+      allow read: if signedIn() && (uid() == userId || isSuperAdmin());
+      allow create, update: if signedIn() && uid() == userId
+        && !('superAdmin' in request.resource.data);
+      allow delete: if false;
+    }
+
+    // ---- Churches ------------------------------------------------------
+    match /churches/{churchId} {
+      // Verified churches are discoverable for search/join; everything
+      // below the church document stays member-only.
+      allow read: if signedIn()
+        && (resource.data.verified == true
+            || isApprovedMember(churchId)
+            || isSuperAdmin());
+      // Registration goes through the registerChurch function so the
+      // first admin role and audit entry are created atomically.
+      allow create: if false;
+      // Admins may edit profile fields, never verification or payout
+      // configuration.
+      allow update: if isChurchAdmin(churchId)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+             .hasAny(['verified', 'verificationStatus', 'paystackSubaccountCode']);
+      allow delete: if false;
+
+      // ---- Members -----------------------------------------------------
+      match /members/{memberId} {
+        // Approved members can see the approved directory; pending
+        // requests are visible only to the requester and admins.
+        allow read: if signedIn() && (
+          uid() == memberId
+          || isChurchAdmin(churchId)
+          || isSuperAdmin()
+          || (isApprovedMember(churchId) && resource.data.status == 'approved')
+        );
+        // Join request: you create only your own, always as pending.
+        allow create: if signedIn() && uid() == memberId
+          && request.resource.data.status == 'pending'
+          && request.resource.data.churchId == churchId;
+        // Members edit their own details but cannot approve themselves
+        // or change church; approval is an admin/function action.
+        allow update: if (
+            signedIn() && uid() == memberId
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.churchId == resource.data.churchId
+          ) || isChurchAdmin(churchId);
+        allow delete: if isChurchAdmin(churchId)
+          || (signedIn() && uid() == memberId);
+      }
+
+      // ---- Roles & invites: functions only -----------------------------
+      match /roles/{roleUid} {
+        allow read: if signedIn()
+          && (uid() == roleUid || isChurchAdmin(churchId) || isSuperAdmin());
+        allow write: if false;
+      }
+
+      match /invites/{inviteId} {
+        allow read: if isChurchAdmin(churchId);
+        allow write: if false;
+      }
+
+      // ---- Services ----------------------------------------------------
+      match /services/{serviceId} {
+        allow read: if isApprovedMember(churchId) || isSuperAdmin();
+        allow create, update, delete: if isChurchAdmin(churchId);
+      }
+
+      // ---- Attendance --------------------------------------------------
+      // Recorded by functions (QR validation, manual marking, offline
+      // sync) so token/expiry/membership checks cannot be bypassed.
+      match /attendance/{recordId} {
+        allow read: if signedIn() && (
+          resource.data.memberId == uid()
+          || hasRole(churchId, ['usher', 'groupLeader', 'churchAdmin', 'pastor', 'generalOverseer'])
+        );
+        allow write: if false;
+      }
+
+      // ---- Funds -------------------------------------------------------
+      match /funds/{fundId} {
+        allow read: if isApprovedMember(churchId) || isSuperAdmin();
+        allow create, update, delete: if isFinance(churchId);
+      }
+
+      // ---- Gifts -------------------------------------------------------
+      // Visible only to the giver and authorised finance staff. Never
+      // listable by other members. Written only by the Paystack
+      // verification function (or treasurer cash recording function).
+      match /gifts/{giftId} {
+        allow read: if signedIn() && (
+          resource.data.memberId == uid() || isFinance(churchId)
+        );
+        allow write: if false;
+      }
+
+      match /pendingGifts/{reference} {
+        allow read, write: if false;
+      }
+
+      // ---- Bookkeeping ledger ------------------------------------------
+      // Approved entries are immutable: no client update or delete at
+      // all. Corrections are new entries created by function.
+      match /ledger/{entryId} {
+        allow read: if isFinance(churchId);
+        allow write: if false;
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if isFinance(churchId);
+        allow write: if false;
+      }
+
+      // ---- Announcements -----------------------------------------------
+      match /announcements/{announcementId} {
+        allow read: if isApprovedMember(churchId) || isSuperAdmin();
+        allow create, update, delete: if isChurchAdmin(churchId);
+      }
+
+      // ---- Follow-ups --------------------------------------------------
+      match /followUps/{followUpId} {
+        allow read: if hasRole(churchId, ['groupLeader', 'churchAdmin', 'pastor', 'generalOverseer']);
+        // Leaders/admins record the outcome; creation is by function.
+        allow update: if hasRole(churchId, ['groupLeader', 'churchAdmin', 'pastor', 'generalOverseer'])
+          && request.resource.data.memberId == resource.data.memberId
+          && request.resource.data.missedCount == resource.data.missedCount;
+        allow create, delete: if false;
+      }
+
+      // ---- Audit log: functions write, admins read ---------------------
+      match /auditLog/{entryId} {
+        allow read: if isChurchAdmin(churchId) || isSuperAdmin();
+        allow write: if false;
+      }
+
+      match /counters/{counterId} {
+        allow read, write: if false;
+      }
+    }
+
+    // ---- Demo namespace --------------------------------------------------
+    // Seeded sample church, same shape, separate from real churches.
+    // Readable by any signed-in user for Explore Demo; writes only via
+    // the seed script / Admin SDK so demo data can be reset safely.
+    match /demo/{churchId} {
+      allow read: if signedIn();
+      allow write: if false;
+
+      match /{document=**} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+    }
+
+    // Default deny.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
