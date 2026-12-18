@@ -1,6 +1,6 @@
 # Hub data model (Firestore draft)
 
-Status: design draft from the project brief, before implementation.
+Status: implemented backend (2026-12-18); UI still to come.
 Every church-scoped document carries `churchId`, and security rules
 deny any read or write where the caller's membership does not match.
 
@@ -21,7 +21,8 @@ deny any read or write where the caller's membership does not match.
 - `churches/{churchId}/services/{serviceId}` — date, topic, preacher,
   readings, classes, ushers on duty, countsTowardFollowUp.
 - `churches/{churchId}/attendance/{serviceId}_{uid}` — method
-  (qr/manual/offline-sync), markedBy, scannedAt, syncedAt.
+  (qr/manual/offlineSync), markedBy, markedAt (check-in time, feeds
+  the early-bird badge), syncedAt for offline marks.
 - `churches/{churchId}/funds/{fundId}` — name, type
   (tithe/offering/project), target, progress.
 - `churches/{churchId}/gifts/{giftId}` — member uid, fundId, amount,
@@ -34,6 +35,12 @@ deny any read or write where the caller's membership does not match.
   optional Give button with fundId, consent flag for personal news.
 - `churches/{churchId}/followUps/{id}` — member uid, missed count,
   assigned leader, outcome, resolvedAt.
+- `churches/{churchId}/memberAlerts/{id}` — personal alert for one
+  member (type streakBroken, streakKind, previousStreak, missedWeek,
+  title, body, status unread/read, pushSent). Written by functions
+  only, readable only by that member; deterministic ids dedupe.
+  Streaks/recap are computed on read by getMyStreaks /
+  getMyMonthlyRecap, not stored (docs/engagement.md).
 - `churches/{churchId}/auditLog/{id}` — actor, action, target, before/after
   summary, at. Written by Cloud Functions only.
 - `demo/...` — same shape, separate namespace, resettable.

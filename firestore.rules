@@ -184,6 +184,19 @@ service cloud.firestore {
         allow create, delete: if false;
       }
 
+      // ---- Member alerts -------------------------------------------------
+      // Personal alerts (e.g. streak broken) written by functions.
+      // Readable only by the member they belong to; the member may
+      // mark their own alert read and change nothing else.
+      match /memberAlerts/{alertId} {
+        allow read: if signedIn() && resource.data.memberId == uid();
+        allow update: if signedIn()
+          && resource.data.memberId == uid()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'readAt']);
+        allow create, delete: if false;
+      }
+
       // ---- Audit log: functions write, admins read ---------------------
       match /auditLog/{entryId} {
         allow read: if isChurchAdmin(churchId) || isSuperAdmin();

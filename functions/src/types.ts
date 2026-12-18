@@ -99,6 +99,29 @@ export interface LedgerEntryDoc {
   createdAt: unknown;
 }
 
+export type StreakKind = "attendance" | "giving";
+
+/**
+ * Personal alert for one member (e.g. streak broken), written by
+ * functions only and readable only by that member. Doc id is
+ * deterministic per event so re-running a sweep never duplicates.
+ */
+export interface MemberAlertDoc {
+  churchId: string;
+  memberId: string;
+  type: "streakBroken";
+  streakKind: StreakKind;
+  previousStreak: number;
+  /** Monday of the missed week, "YYYY-MM-DD" (Africa/Lagos). */
+  missedWeek: string;
+  title: string;
+  body: string;
+  status: "unread" | "read";
+  pushSent: boolean;
+  createdAt: unknown;
+  readAt: unknown;
+}
+
 export interface ExpenseDoc {
   churchId: string;
   fundId: string;

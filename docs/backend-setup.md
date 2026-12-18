@@ -9,9 +9,25 @@ and Paystack test mode. No credentials are in the repo.
 
 - Firebase project **`hub-church-reecy`** (Spark/free), owner account
   shyadez.dev@gmail.com. Firestore database in `europe-west1`,
-  `firestore.rules` + 10 composite indexes deployed, demo church
-  seeded under `demo/demo-church` (12 members, 5 services, 6 gifts,
-  3 announcements).
+  `firestore.rules` + 11 composite indexes deployed, demo church
+  seeded under `demo/demo-church` (12 members, 8 services, 49
+  attendance records, 21 gifts, 3 announcements, 2 streak alerts;
+  six Sundays of history for streaks/recap, see docs/engagement.md).
+- Auth is enabled (Email/Password, Phone, Google, Anonymous; phone
+  SMS quota 10/day on the free plan) and verified via the Identity
+  Toolkit API.
+- Paystack account "Hub Church" exists in **test mode**; the test
+  webhook points at the live Render API below. Live test giving is
+  proven end to end: a ₦100 test transaction paid with Paystack's
+  test card fired the webhook, which recorded the gift and an
+  approved ledger entry in Firestore (receipt RCPT-7591390676), and
+  a duplicate webhook did not double-record. Per-church subaccounts
+  are not created yet: Paystack requires real settlement bank
+  details even in test mode.
+- Render free service **hub-api** is live at
+  https://hub-api-b2iv.onrender.com (`/healthz` returns ok with
+  `paystackConfigured` and `firestoreConfigured` both true), using
+  service account `hub-api@hub-church-reecy.iam.gserviceaccount.com`.
 - Cloud Functions (`functions/`, TypeScript) are **not deployed**:
   Spark cannot deploy them (that needs Blaze/billing). They run in
   the local emulator instead. Verified in the emulator: Auth +
@@ -47,7 +63,7 @@ visit:
 
 ```bash
 cd hub
-cd functions && npm install && npm test     # 19 logic tests
+cd functions && npm install && npm test     # 41 logic tests
 printf 'PAYSTACK_SECRET_KEY=sk_test_DUMMY\nQR_TOKEN_SECRET=dummy\n' > .secret.local
 cd ..
 firebase emulators:start --only auth,functions --project hub-church-reecy
@@ -95,13 +111,13 @@ defines it as a free web service named `hub-api` (rootDir `api`).
    - `PAYSTACK_SECRET_KEY` = the Paystack **test** secret key
    - `GOOGLE_APPLICATION_CREDENTIALS_JSON` = the full service-account
      JSON pasted as one value
-4. Deploy, then check `https://hub-api.onrender.com/healthz` returns
+4. Deploy, then check `https://hub-api-b2iv.onrender.com/healthz` returns
    `{"ok":true,...,"paystackConfigured":true,"firestoreConfigured":true}`.
    (Free services sleep when idle; first request after sleep is slow,
    which Paystack retries handle.)
 5. In the Paystack dashboard (test mode), Settings → API Keys &
    Webhooks, set the webhook URL to
-   `https://hub-api.onrender.com/paystack/webhook`.
+   `https://hub-api-b2iv.onrender.com/paystack/webhook`.
 
 Without the env vars the server still boots and `/healthz` passes;
 the webhook returns 503 with a clear message, and signature checking
@@ -116,9 +132,10 @@ Admin SDK script; sign out/in to refresh the token.
 ## Notes
 
 - Region: functions pinned to `europe-west1`; Firestore is there too.
-- Scheduled follow-up check (daily 06:00) only runs when functions
+- Scheduled checks (follow-ups daily 06:00, streak breaks Mondays
+  07:00 Africa/Lagos) only run when functions
   are deployed or the pubsub emulator is running; the callable
-  `checkFollowUpsNow` covers the demo.
+  `checkFollowUpsNow` / `checkStreakBreaksNow` cover the demo.
 - If Blaze is ever added later, `firebase deploy --only functions`
   replaces the emulator + Render split with no code changes, and the
   Paystack webhook URL can point at the deployed function instead.

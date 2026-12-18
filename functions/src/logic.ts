@@ -1,5 +1,9 @@
 import {createHash, createHmac, timingSafeEqual} from "crypto";
 
+// Streaks, monthly recap, percentiles and badges live in their own
+// pure module; re-exported here so tests import one place.
+export * from "./engagement-logic";
+
 /**
  * Pure backend logic, extracted so it can be unit-tested with plain
  * node (see functions/test/). Nothing here touches Firestore, Paystack

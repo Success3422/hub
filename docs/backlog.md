@@ -36,7 +36,8 @@ once the repo exists.
 - [x] Backend: scheduled + callable follow-up check creating alerts (outcome UI later)
 
 ## 5. Donations and bookkeeping
-- [ ] Paystack subaccount per church, test mode end to end
+- [ ] Paystack subaccount per church (blocked: needs real settlement bank details even in test mode)
+- [x] Live test giving proven end to end 2026-12-18: ₦100 test transaction, webhook recorded gift + ledger entry, duplicate webhook ignored
 - [x] Backend: initialiseGiving against church subaccount, webhook signature + server verification
 - [x] Backend: Render free webhook API (api/ + render.yaml), emulator-verified follow-up + webhook signature/idempotency
 - [x] Auth sign-in methods enabled in console 2026-12-18: Email/Password, Phone, Google, Anonymous (SMS quota 10/day free)
@@ -51,6 +52,8 @@ once the repo exists.
 ## 6. Communication and dashboard
 - [ ] Announcements with categories, pinning, urgent push
 - [x] Backend: announcement rules (pinned/urgent fields), FCM topic push for urgent announcements
+- [x] Backend: engagement mechanics for the dashboard: weekly attendance/giving streaks (Mon-Sun, Africa/Lagos, current-week grace), monthly recap with honest percentiles and badges, streak-broken alerts (docs/engagement.md)
+- [ ] Dashboard streak/recap card UI (waiting on Shay's UI designs)
 - [ ] Church home page: leaders, today's service, preacher, ushers
 - [ ] Services archive with readings and classes
 - [ ] Dashboard: attendance, giving, member growth
@@ -61,6 +64,6 @@ once the repo exists.
 - [x] Backend: tools/seed-demo.mjs seeds/resets demo namespace (role switcher is UI, later)
 - [ ] Recorded fallback video of the full presentation flow
 - [ ] Unit, integration and user acceptance tests
-- [x] Backend unit tests: functions/test/logic.test.mjs (19 tests, node --test)
+- [x] Backend unit tests: functions/test/logic.test.mjs + engagement.test.mjs (41 tests, node --test)
 - [ ] Cross-church isolation test (no church sees another's records)
 - [ ] Final report: results, limitations, future work

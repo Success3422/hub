@@ -39,3 +39,10 @@ export {
 } from "./ledger";
 
 export {subscribeToChurchTopic, onAnnouncementCreated} from "./notifications";
+
+export {
+  getMyStreaks,
+  getMyMonthlyRecap,
+  checkStreakBreaksNow,
+  scheduledStreakBreakCheck,
+} from "./engagement";

@@ -6,12 +6,21 @@ Hub is a mobile church membership and donation management app. One app serves ma
 
 Degree project · Domain: Public Services
 
-**Status: backend first, UI later.** The Firebase backend is built:
-Firestore/Storage security rules and indexes, TypeScript Cloud
-Functions (Paystack giving with server-side verification, signed QR
-attendance, membership and role invites, church verification,
-follow-up alerts, immutable bookkeeping ledger, announcement push),
-a resettable demo-church seed, and backend logic tests. Setup steps:
+**Status: backend first, UI later.** The backend is built and live
+on free tiers: Firebase project `hub-church-reecy` (Firestore rules
+and indexes deployed, Auth enabled, demo church seeded), TypeScript
+Cloud Functions (Paystack giving with server-side verification,
+signed QR attendance, membership and role invites, church
+verification, follow-up alerts, immutable bookkeeping ledger,
+announcement push, and engagement mechanics: weekly attendance and
+giving streaks, monthly recap with percentiles and badges,
+streak-broken alerts; see [docs/engagement.md](docs/engagement.md)),
+a resettable demo-church seed, and 41 backend logic tests. Cloud
+Functions run in the local emulator (Spark cannot deploy them); the
+Paystack webhook runs on Render free at
+https://hub-api-b2iv.onrender.com, and live test giving is proven
+end to end in Paystack test mode (test card, receipt issued, ledger
+entry written, duplicate webhook ignored). Setup and current state:
 [docs/backend-setup.md](docs/backend-setup.md).
 
 ## Problem
