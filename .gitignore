@@ -1,0 +1,30 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.pub-cache/
+.pub/
+*.iml
+.idea/
+.vscode/
+
+# Android / iOS
+android/local.properties
+ios/Pods/
+ios/.symlinks/
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+
+# Secrets: never commit real keys. Paystack secret key lives in
+# Cloud Functions config / Secret Manager only.
+.env
+*.env.local
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+
+# OS
+.DS_Store
