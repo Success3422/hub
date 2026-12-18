@@ -1,0 +1,17 @@
+# Hub API on Render's free tier: the public Paystack webhook endpoint.
+# Firebase Spark (free, no card) cannot deploy Cloud Functions, so the
+# webhook lives here; everything else runs in functions/ via emulator.
+services:
+  - type: web
+    name: hub-api
+    runtime: node
+    plan: free
+    rootDir: api
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: PAYSTACK_SECRET_KEY
+        sync: false # Paystack TEST secret key (sk_test_...), set in dashboard
+      - key: GOOGLE_APPLICATION_CREDENTIALS_JSON
+        sync: false # Firebase service-account JSON as one string, set in dashboard

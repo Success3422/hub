@@ -38,6 +38,8 @@ once the repo exists.
 ## 5. Donations and bookkeeping
 - [ ] Paystack subaccount per church, test mode end to end
 - [x] Backend: initialiseGiving against church subaccount, webhook signature + server verification
+- [x] Backend: Render free webhook API (api/ + render.yaml), emulator-verified follow-up + webhook signature/idempotency
+- [ ] Enable Auth sign-in methods in Firebase console (API init needs billing; console Get started is free) — Shay
 - [ ] Give flow with fund picker, server verification, idempotent receipt
 - [x] Backend: idempotent gift recording (reference = doc id), receipt number, ledger entry
 - [ ] Treasurer: cash gifts, expenses with receipt photos, second approval

@@ -1,0 +1,1 @@
+{"dependencies":{"firebase-admin":"^12.7.0"},"description":"Hub Paystack webhook server for Render free tier (Firebase Spark cannot deploy Cloud Functions).","engines":{"node":">=20"},"main":"server.js","name":"hub-api","private":true,"scripts":{"start":"node server.js","test":"node --test test/logic.test.js"}}

@@ -1,139 +1,124 @@
-# Hub backend setup
+# Hub backend setup (free tier, no card)
 
-Backend first, UI later. This is everything Shay must create himself,
-in order. No credentials are in the repo; secrets live in Firebase
-Secret Manager (deployed) or `functions/.secret.local` (emulator).
+Backend first, UI later. Everything here runs on free tiers: Firebase
+Spark (no billing card), the local Firebase emulator for Cloud
+Functions, Render's free web service for the public Paystack webhook,
+and Paystack test mode. No credentials are in the repo.
 
-## What already exists in the repo
+## Current live state (verified 2026-12-18)
 
-- `firestore.rules`, `firestore.indexes.json`, `storage.rules`,
-  `firebase.json` (rules, indexes, functions, emulator ports)
-- `functions/` — TypeScript Cloud Functions (Node 20):
-  Paystack giving + webhook, QR attendance, membership/invites,
-  church verification, follow-up checks, ledger/expenses/reports,
-  announcement push notifications
-- `tools/seed-demo.mjs` — resettable demo church seed
-- `functions/test/` — backend logic tests (`npm test` in `functions/`)
+- Firebase project **`hub-church-reecy`** (Spark/free), owner account
+  shyadez.dev@gmail.com. Firestore database in `europe-west1`,
+  `firestore.rules` + 10 composite indexes deployed, demo church
+  seeded under `demo/demo-church` (12 members, 5 services, 6 gifts,
+  3 announcements).
+- Cloud Functions (`functions/`, TypeScript) are **not deployed**:
+  Spark cannot deploy them (that needs Blaze/billing). They run in
+  the local emulator instead. Verified in the emulator: Auth +
+  Functions start, `checkFollowUpsNow` flags absent members and does
+  not duplicate open alerts, the Paystack webhook rejects unsigned
+  payloads (401) and idempotent gift recording writes exactly one
+  gift + one ledger entry per reference.
+- The Firestore emulator needs Java, which is not installed on the
+  dev machine, so emulator functions currently talk to the real
+  (free) Firestore. Install a JDK to run the full suite offline.
 
-## 1. Create the Firebase project
+## 1. Enable Authentication sign-in methods (Shay, console, free)
 
-1. Go to the Firebase console and create a project (e.g. `hub-app`).
-   Google Analytics is optional.
-2. Upgrade to the **Blaze (pay-as-you-go)** plan. Cloud Functions
-   require it; the free quotas still apply and a degree demo should
-   cost effectively nothing. Set a budget alert to be safe.
-3. In the project, enable:
-   - **Authentication** — sign-in methods: Phone (preferred per brief)
-     and Email/Password. Phone auth needs the Blaze plan and, for
-     testing, add test phone numbers under Authentication settings.
-   - **Cloud Firestore** — production mode, pick a region close to
-     users (e.g. `europe-west1`; the functions are pinned there).
-   - **Cloud Functions** — enabled by first deploy.
-   - **Storage** — default bucket, same region.
-   - **Cloud Messaging** — enabled by default; needed later for the
-     app's push notifications.
-4. Register the Android/iOS apps later, when the Flutter UI starts
-   (`flutterfire configure`). Not needed for backend work.
+Auth could not be initialised through the API: the Identity Toolkit
+Admin API returns `CONFIGURATION_NOT_FOUND`, and `initializeAuth`
+requires billing (Identity Platform). The free path is one console
+visit:
 
-## 2. Install tools and log in
+1. Open https://console.firebase.google.com/project/hub-church-reecy/authentication
+   signed in as shyadez.dev@gmail.com.
+2. Click **Get started**.
+3. **Sign-in method** tab → enable **Email/Password**.
+4. Enable **Phone**. Note: phone auth on Spark has a small daily SMS
+   quota and may ask for a reCAPTCHA / test phone numbers; add test
+   numbers under Authentication → Settings for development so no real
+   SMS is sent. If Google blocks phone auth without billing, email
+   still works and phone can be revisited later; record what the
+   console says.
+5. Tell Muse it is done; the config can then be read back and
+   adjusted via the Admin API.
+
+## 2. Run the backend locally (emulator)
 
 ```bash
-npm install -g firebase-tools
-firebase login
 cd hub
-firebase use --add        # pick the project, alias it "default"
-cd functions && npm install && npm test   # backend tests, no Firebase needed
+cd functions && npm install && npm test     # 19 logic tests
+printf 'PAYSTACK_SECRET_KEY=sk_test_DUMMY\nQR_TOKEN_SECRET=dummy\n' > .secret.local
+cd ..
+firebase emulators:start --only auth,functions --project hub-church-reecy
+# add firestore,storage once a JDK is installed
 ```
 
-## 3. Set the secrets
-
-Create a **Paystack test account** (dashboard.paystack.com), then:
-
-- Settings → API Keys & Webhooks: copy the **test secret key**
-  (`sk_test_...`). Never commit it, never put it in the app.
-- Create a **test subaccount** for a sample church (Subaccounts →
-  create, with a test bank account) and note its code (`ACCT_...`).
-  In production each church gets its own subaccount; the code is
-  stored on the church document as `paystackSubaccountCode`.
+Seed/reset the demo church:
 
 ```bash
-firebase functions:secrets:set PAYSTACK_SECRET_KEY   # paste sk_test_...
-firebase functions:secrets:set QR_TOKEN_SECRET       # any long random string
-```
-
-For the emulator instead, create `functions/.secret.local`
-(gitignored):
-
-```
-PAYSTACK_SECRET_KEY=sk_test_...
-QR_TOKEN_SECRET=local-dev-secret
-```
-
-## 4. Deploy rules, indexes and functions
-
-```bash
-firebase deploy --only firestore:rules,firestore:indexes,storage
-firebase deploy --only functions
-```
-
-The webhook function URL is printed after deploy, shaped like
-`https://europe-west1-<project>.cloudfunctions.net/paystackWebhook`
-(or the `*.run.app` URL shown in the console). In the Paystack
-dashboard (test mode), Settings → API Keys & Webhooks, set the
-webhook URL to that address. Paystack test payments then flow:
-`initialiseGiving` → checkout → webhook → server verification →
-gift + ledger entry + receipt, recorded exactly once per reference.
-
-## 5. Make yourself Hub super admin
-
-Church verification checks a custom claim. After signing up once in
-the app/emulator, set it with a one-off Admin SDK script or the
-Firebase console shell:
-
-```js
-await admin.auth().setCustomUserClaims(uid, {superAdmin: true});
-```
-
-The user must sign out/in for the claim to appear in their token.
-
-## 6. Run locally with the emulator
-
-```bash
-firebase emulators:start
-# Auth 9099, Functions 5001, Firestore 8080, Storage 9199, UI 4000
-```
-
-Seed/reset the demo church against the emulator:
-
-```bash
-cd functions
+# against the real free project (needs Admin credentials outside repo)
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/creds.json \
+  GCLOUD_PROJECT=hub-church-reecy node tools/seed-demo.mjs --reset
+# or against the Firestore emulator once Java is available
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-hub \
-  node ../tools/seed-demo.mjs --reset
+  node tools/seed-demo.mjs --reset
 ```
 
-The demo church lives under `demo/demo-church`, separate from real
-`churches/`, with made-up members (including pending join requests
-and two members who trigger follow-up), services, attendance, funds,
-gifts and announcements. Re-run with `--reset` any time to restore
-it. To seed a real project instead, set
-`GOOGLE_APPLICATION_CREDENTIALS` to a service-account key kept
-outside the repo and `GCLOUD_PROJECT` to the project id.
+## 3. Paystack test account (Shay, free, test mode only)
 
-## 7. Verify the backend end to end (test mode)
+1. Create an account at https://dashboard.paystack.com (test mode is
+   the default until the business is activated; do not activate).
+2. Settings → API Keys & Webhooks: copy the **test secret key**
+   (`sk_test_...`). Never commit it or paste it in chat; it goes
+   straight into Render env vars (step 4) and `functions/.secret.local`
+   for emulator work.
+3. Subaccounts → create a **test subaccount** for a sample church and
+   note its code (`ACCT_...`); store it on the church document as
+   `paystackSubaccountCode`. Each real church later gets its own.
+4. Test card for checkout: `4084 0840 8408 4081`, any future
+   expiry/CVV. No real money moves in test mode.
 
-1. Emulator UI: confirm `demo/demo-church` and its subcollections.
-2. Call `checkFollowUpsNow` for a test church (or inspect the demo
-   data): Segun (2 misses) and Halima (3 misses) should be flagged.
-3. Paystack test checkout with card `4084 0840 8408 4081`, any future
-   expiry/CVV: a gift, ledger entry and receipt appear once, even if
-   the webhook is resent from the Paystack dashboard.
-4. Try reading another church's gifts as a plain member in the
-   emulator/rules playground: denied. Treasurer/admin: allowed.
+## 4. Deploy the webhook API on Render free
+
+`api/` is a small Node server (`GET /healthz`, `POST /paystack/webhook`)
+with the same signature check, server-side verification and
+idempotent recording as `functions/src/paystack.ts`. `render.yaml`
+defines it as a free web service named `hub-api` (rootDir `api`).
+
+1. Create a Firebase service account key: Firebase console →
+   Project settings → Service accounts → Generate new private key.
+   Keep the JSON file out of the repo and out of chat.
+2. On Render: New → Blueprint (or Web Service from this repo), pick
+   `render.yaml`. Free plan, no card.
+3. Set env vars in the Render dashboard:
+   - `PAYSTACK_SECRET_KEY` = the Paystack **test** secret key
+   - `GOOGLE_APPLICATION_CREDENTIALS_JSON` = the full service-account
+     JSON pasted as one value
+4. Deploy, then check `https://hub-api.onrender.com/healthz` returns
+   `{"ok":true,...,"paystackConfigured":true,"firestoreConfigured":true}`.
+   (Free services sleep when idle; first request after sleep is slow,
+   which Paystack retries handle.)
+5. In the Paystack dashboard (test mode), Settings → API Keys &
+   Webhooks, set the webhook URL to
+   `https://hub-api.onrender.com/paystack/webhook`.
+
+Without the env vars the server still boots and `/healthz` passes;
+the webhook returns 503 with a clear message, and signature checking
+is enforced as soon as `PAYSTACK_SECRET_KEY` is set.
+
+## 5. Super admin claim
+
+Church verification checks a `superAdmin: true` custom claim. After
+Auth is enabled and Shay has signed up once, set it with a one-off
+Admin SDK script; sign out/in to refresh the token.
 
 ## Notes
 
-- Region: functions are pinned to `europe-west1` in
-  `functions/src/index.ts`; keep Firestore/Storage in the same region.
-- Scheduled follow-up check runs daily 06:00 (project timezone).
-- Nothing here needs the Flutter app; UI work starts after this is
-  deployed and verified.
+- Region: functions pinned to `europe-west1`; Firestore is there too.
+- Scheduled follow-up check (daily 06:00) only runs when functions
+  are deployed or the pubsub emulator is running; the callable
+  `checkFollowUpsNow` covers the demo.
+- If Blaze is ever added later, `firebase deploy --only functions`
+  replaces the emulator + Render split with no code changes, and the
+  Paystack webhook URL can point at the deployed function instead.
