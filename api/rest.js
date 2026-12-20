@@ -42,6 +42,7 @@ const {
 
 const PAYSTACK_API = "https://api.paystack.co";
 const ALLOWED_ORIGINS = [
+  "https://success3422.github.io",
   "https://devshaydez.github.io",
   "http://localhost:5173",
   "http://127.0.0.1:5173",

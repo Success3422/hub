@@ -147,6 +147,7 @@ Admin SDK script; sign out/in to refresh the token.
   browser key is referrer-restricted, and the allowed list must
   include `https://hub-church-reecy.firebaseapp.com/*` and
   `https://hub-church-reecy.web.app/*` as well as
+  `https://success3422.github.io/*`,
   `https://devshaydez.github.io/*` and localhost. The OAuth handler
   page lives on the firebaseapp.com origin and fetches the project
   config with that referrer; without it Google sign-in lands on

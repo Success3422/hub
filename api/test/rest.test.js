@@ -13,11 +13,14 @@ const {weekKeyForMs, addWeeks} = require("../streaks");
 const NOW = Date.UTC(2026, 11, 20, 11, 0);
 
 test("CORS allows only the frontend origins", () => {
+  assert.equal(isAllowedOrigin("https://success3422.github.io"), true);
   assert.equal(isAllowedOrigin("https://devshaydez.github.io"), true);
   assert.equal(isAllowedOrigin("http://localhost:5173"), true);
   assert.equal(isAllowedOrigin("http://127.0.0.1:5173"), true);
   assert.equal(isAllowedOrigin("https://evil.example.com"), false);
   assert.equal(isAllowedOrigin("https://devshaydez.github.io.evil.com"),
+    false);
+  assert.equal(isAllowedOrigin("https://success3422.github.io.evil.com"),
     false);
   assert.equal(isAllowedOrigin(undefined), false);
 });
