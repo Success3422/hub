@@ -16,9 +16,11 @@ export const TABS: Record<Role, TabDef[]> = {
   treasurer: [
     { slug: 'overview', label: 'Overview', icon: 'grid' }, { slug: 'records', label: 'Records', icon: 'list' },
     { slug: 'approvals', label: 'Approvals', icon: 'check' }, { slug: 'reports', label: 'Reports', icon: 'file' },
+    { slug: 'profile', label: 'Profile', icon: 'user' },
   ],
   super: [
     { slug: 'queue', label: 'Queue', icon: 'shield' }, { slug: 'churches', label: 'Churches', icon: 'church' },
+    { slug: 'profile', label: 'Profile', icon: 'user' },
   ],
 };
 export const ROLE_LABEL: Record<Role, string> = { member: 'Member', admin: 'Church admin', treasurer: 'Treasurer', super: 'Hub super admin' };

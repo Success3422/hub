@@ -32,7 +32,7 @@ function signOutFirebase(): void {
 }
 
 interface SessionValue extends Persisted {
-  church: ChurchSummary | null; displayName: string; unread: number;
+  church: ChurchSummary | null; displayName: string; unread: number; roles: Role[];
   setRole: (r: Role) => void; setAccountType: (t: AccountType) => void;
   signIn: (r: Role) => void; startDemo: () => void; exitDemo: () => void; signOut: () => void;
   applyBootstrap: (b: Bootstrap) => void;
@@ -51,6 +51,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
   const value = useMemo<SessionValue>(() => ({
     ...p, church: boot.church, displayName: boot.displayName, unread: boot.unreadNotifications,
+    roles: boot.roles?.length ? boot.roles : [p.role],
     setRole: (role) => update({ role }),
     setAccountType: (accountType) => update({ accountType }),
     // Demo login chips sign in through the API with the demo flag set, so

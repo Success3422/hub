@@ -8,6 +8,7 @@ export interface Bootstrap {
   displayName: string; church: ChurchSummary | null; unreadNotifications: number;
   phone?: string; email?: string; phoneVerified?: boolean; emailVerified?: boolean;
   name?: string; accountType?: AccountType | null; hasChurch?: boolean; profileComplete?: boolean;
+  role?: Role; roles?: Role[];
 }
 export interface GoogleResult {
   role: Role; profileComplete: boolean; name: string; phone: string;

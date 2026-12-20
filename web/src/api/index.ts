@@ -40,6 +40,8 @@ export interface HubApi {
     recap(): Promise<T.Recap | null>;
     profile(): Promise<T.Profile>;
     saveProfile(p: T.ProfilePrefs): Promise<void>;
+    /** Edit name + phone; email stays read-only. */
+    updateProfile(i: { name: string; phone: string }): Promise<{ name: string; phone: string }>;
     invite(): Promise<T.InviteInfo | null>;
     acceptInvite(id: string): Promise<{ role: T.Role }>;
   };

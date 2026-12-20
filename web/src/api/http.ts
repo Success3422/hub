@@ -263,7 +263,8 @@ export function createHttpApi(base: string): HubApi {
       home: () => get('/member/home'), services: (kind) => get('/member/services' + q({ kind })),
       announcements: () => get('/member/announcements'), notifications: () => get('/member/notifications'),
       recap: () => get('/member/recap'), profile: () => get('/member/profile'),
-      saveProfile: (p) => put('/member/profile', p), invite: () => get('/member/invite'),
+      saveProfile: (p) => put('/member/profile', p),
+      updateProfile: (i) => put('/me/profile', i), invite: () => get('/member/invite'),
       acceptInvite: (id) => post(`/invites/${id}/accept`),
     },
     attendance: {

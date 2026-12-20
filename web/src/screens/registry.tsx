@@ -17,8 +17,8 @@ import { ReviewChurchScreen, SuperChurches, SuperQueue } from './super/Super';
 export const APP_SCREENS: Record<Role, Record<string, ComponentType>> = {
   member: { home: MemberHome, services: MemberServices, scan: MemberScan, give: MemberGive, profile: MemberProfile },
   admin: { dashboard: AdminDashboard, members: AdminMembers, services: AdminServices, alerts: AdminAlerts, more: AdminMore },
-  treasurer: { overview: TreasurerOverview, records: TreasurerRecords, approvals: TreasurerApprovals, reports: TreasurerReports },
-  super: { queue: SuperQueue, churches: SuperChurches },
+  treasurer: { overview: TreasurerOverview, records: TreasurerRecords, approvals: TreasurerApprovals, reports: TreasurerReports, profile: MemberProfile },
+  super: { queue: SuperQueue, churches: SuperChurches, profile: MemberProfile },
 };
 
 /** Full-screen flows opened from anywhere with `nav.go(id)`. */

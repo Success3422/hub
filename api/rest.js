@@ -449,6 +449,7 @@ function createRestHandler(deps) {
         .doc(persona.memberId).get();
       return {
         uid, decoded, demo: true, role: persona.role,
+        roles: ["member", "admin", "treasurer", "super"],
         memberId: persona.memberId,
         churchRef: copy.ref, churchId: "demo-church", church: copy.data,
         member: memberSnap.exists ? memberSnap.data() : null,
@@ -466,13 +467,24 @@ function createRestHandler(deps) {
     current = current || memberships[0] || null;
 
     let role = mapRole(null, isSuper);
+    let churchRole = null;
     if (current) {
       const roleSnap = await current.churchRef.collection("roles")
         .doc(uid).get();
-      role = mapRole(roleSnap.exists ? roleSnap.data().role : null, isSuper);
+      churchRole = roleSnap.exists ? roleSnap.data().role : null;
+      role = mapRole(churchRole, isSuper);
     }
+    // Every view this person may open: super admin keeps member and
+    // church-admin access, church admins keep their member profile.
+    const roles = ["member"];
+    if (current?.member?.status === "approved" &&
+        (isSuper || ["churchAdmin", "pastor", "generalOverseer"]
+          .includes(churchRole))) roles.push("admin");
+    if (current?.member?.status === "approved" &&
+        churchRole === "treasurer") roles.push("treasurer");
+    if (isSuper) roles.push("super");
     return {
-      uid, decoded, demo: false, role, memberId: uid,
+      uid, decoded, demo: false, role, roles, memberId: uid,
       churchRef: current?.churchRef || null,
       churchId: current?.churchId || null,
       church: current?.church || null,
@@ -793,7 +805,7 @@ function createRestHandler(deps) {
   // Auth: Firebase Auth is done by the frontend directly.
   route("POST", /^\/auth\/logout$/, async (c) => c.send(204));
   route("POST", /^\/auth\/login-role$/, async (c) => {
-    c.send(200, {role: c.ctx.role});
+    c.send(200, {role: c.ctx.role, roles: c.ctx.roles});
   });
   route("POST", /^\/auth\/profile$/, async (c) => {
     const {name, phone, accountType, contactConsent} = c.body;
@@ -902,6 +914,7 @@ function createRestHandler(deps) {
       name: ctx.user?.name || ctx.member?.name || ctx.decoded.name || "",
       accountType: ctx.user?.accountType || null,
       hasChurch: Boolean(ctx.churchRef),
+      role: ctx.role, roles: ctx.roles,
       profileComplete: ctx.demo ? true : profileComplete(
         ctx.user?.name || ctx.member?.name || ctx.decoded.name,
         ctx.user?.phone || ctx.member?.phone || ctx.decoded.phone_number),
@@ -1250,11 +1263,17 @@ function createRestHandler(deps) {
 
   // Complete-profile (Google sign-in): name + phone only, no password.
   route("PUT", /^\/me\/profile$/, async (c) => {
-    if (c.ctx.demo) fail(403, "Demo profiles are read-only here");
     const name = String(c.body.name || "").trim();
     const phone = normalizePhone(c.body.phone);
     if (!name) fail(400, "Add your name");
     if (!phone) fail(400, "Add a valid phone number, e.g. 0803 000 0000");
+    if (c.ctx.demo) {
+      // Demo: update only this visitor's sandbox member record.
+      await c.ctx.churchRef.collection("members").doc(c.ctx.memberId)
+        .set({name, phone, updatedAt: new Date()}, {merge: true});
+      return c.send(200, {name, phone, profileComplete: true,
+        accountType: null, hasChurch: true, role: c.ctx.role});
+    }
     const doc = {name, phone, updatedAt: new Date()};
     if (["church", "individual"].includes(c.body.accountType)) {
       doc.accountType = c.body.accountType;
@@ -1267,6 +1286,12 @@ function createRestHandler(deps) {
     const existing = await ref.get();
     if (!existing.exists) doc.createdAt = new Date();
     await ref.set(doc, {merge: true});
+    // Keep every church member record in step, so admins and follow-up
+    // lists show the updated name and phone, not the joining values.
+    for (const m of c.ctx.memberships || []) {
+      await m.churchRef.collection("members").doc(c.ctx.uid)
+        .set({name, phone, updatedAt: new Date()}, {merge: true});
+    }
     c.send(200, {
       name, phone, profileComplete: true,
       accountType: doc.accountType || c.ctx.user?.accountType || null,

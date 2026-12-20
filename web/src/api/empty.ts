@@ -28,7 +28,7 @@ export const emptyApi: HubApi = {
     home: async () => ({ firstName: '', nextService: null, notices: [], leaders: [], streaks: { attendance: noStreak, giving: noStreak }, recap: null }),
     services: async () => [], announcements: async () => [], notifications: async () => [], recap: async () => null,
     profile: async () => ({ name: '', phone: '', churches: [], contactConsent: true, givingReminders: false }),
-    saveProfile: ok, invite: async () => null, acceptInvite: async () => ({ role: 'treasurer' }),
+    saveProfile: ok, updateProfile: async (i) => i, invite: async () => null, acceptInvite: async () => ({ role: 'treasurer' }),
   },
   attendance: {
     current: async () => null, verifyLocation: async () => ({ ok: true }), checkIn: async () => ({ attendanceStreak: 0 }),

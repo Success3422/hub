@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Button, SmallButton } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
-import { ChipGroup, Toggle } from '../../components/ui/Controls';
+import { ChipGroup, Field, Toggle } from '../../components/ui/Controls';
 import { Avatar, Card, EmptyState, Gate, ListRow, Pill } from '../../components/ui/Card';
 import { Sheet } from '../../components/ui/Sheet';
+import { RoleSwitch } from '../../components/ui/RoleSwitch';
 import { FlowTitle, ScreenHeader } from '../../components/layout/Layout';
 import { useApi } from '../../api/context';
 import { TABS } from '../../config-tabs';
@@ -18,7 +19,22 @@ export function MemberProfile() {
   const api = useApi(), s = useSession(), nav = useNav(), toast = useToast();
   const state = useLoad((a) => a.member.profile());
   const [prefs, setPrefs] = useState<ProfilePrefs | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
   useEffect(() => { if (state.data) setPrefs({ contactConsent: state.data.contactConsent, givingReminders: state.data.givingReminders }); }, [state.data]);
+  const startEdit = () => { if (!state.data) return; setName(state.data.name); setPhone(state.data.phone); setEditing(true); };
+  const saveEdit = async () => {
+    if (!name.trim() || phone.replace(/\D/g, '').length < 10) { toast('Add your name and a valid phone number, e.g. 0803 000 0000'); return; }
+    setBusy(true);
+    try {
+      const r = await api.member.updateProfile({ name: name.trim(), phone: phone.trim() });
+      if (state.data) state.setData({ ...state.data, name: r.name, phone: r.phone });
+      setEditing(false); toast('Profile updated');
+    } catch (e) { toast(`Couldn’t update profile: ${e instanceof Error ? e.message : 'try again'}`); }
+    finally { setBusy(false); }
+  };
   const save = async () => { if (!prefs) return; try { await api.member.saveProfile(prefs); toast('Saved'); } catch (e) { toast(`Couldn’t save: ${e instanceof Error ? e.message : 'try again'}`); } };
   const logout = async () => { try { await api.auth.logout(); } catch { /* sign out locally anyway */ } s.signOut(); nav.landing(); };
   return (
@@ -30,12 +46,24 @@ export function MemberProfile() {
             <Avatar name={p.name || s.displayName} style={{ width: 72, height: 72, fontSize: 24, margin: '0 auto 10px' }} />
             <h3>{p.name || s.displayName || 'Your name'}</h3><p className="m">{p.phone}</p>
             {p.email ? <p className="m">{p.email}</p> : null}
+            {!editing && <SmallButton variant="outline" style={{ marginTop: 12 }} onClick={startEdit}>Edit profile</SmallButton>}
           </Card>
+          {editing && (
+            <Card>
+              <h3>Edit profile</h3>
+              <Field label="Full name" value={name} onChange={setName} placeholder="Your full name" />
+              <Field label="Phone number" value={phone} onChange={setPhone} placeholder="+234 800 000 0000" inputMode="tel" />
+              {p.email ? <ListRow title="Email" sub={p.email} /> : null}
+              <Button variant="olive" disabled={busy} onClick={saveEdit}>{busy ? 'Saving…' : 'Save changes'}</Button>
+              <Button variant="white" disabled={busy} style={{ marginTop: 4 }} onClick={() => setEditing(false)}>Cancel</Button>
+            </Card>
+          )}
           <Card>
             <h3>My churches</h3>
             {p.churches.length === 0 && <p className="m" style={{ marginTop: 6 }}>You haven’t joined a church yet.</p>}
             {p.churches.map((m) => <ListRow key={m.church.id} title={m.church.name} sub={m.membership === 'approved' ? (m.since ? `Member since ${m.since}` : 'Member') : 'Waiting for approval'} right={<Pill tone={m.membership === 'approved' ? 'ok' : 'w'}>{m.membership === 'approved' ? 'Approved' : 'Pending'}</Pill>} />)}
           </Card>
+          <RoleSwitch />
           <Card>
             <h3>Preferences</h3>
             <ListRow title="Church can contact me" sub="Calls and messages" right={<Toggle label="Church can contact me" on={prefs?.contactConsent ?? false} onChange={(v) => setPrefs((x) => x && { ...x, contactConsent: v })} />} />

@@ -3,6 +3,7 @@ import { Button, ConfirmButton, LinkButton, SmallButton } from '../../components
 import { ChipGroup, SearchInput } from '../../components/ui/Controls';
 import { Avatar, Card, EmptyState, Gate, ListRow, Pill } from '../../components/ui/Card';
 import { Sheet } from '../../components/ui/Sheet';
+import { RoleSwitch } from '../../components/ui/RoleSwitch';
 import { ScreenHeader } from '../../components/layout/Layout';
 import { AttendanceBars, Donut, Sparkline } from '../../components/charts/Charts';
 import { useApi } from '../../api/context';
@@ -228,6 +229,7 @@ export function AdminMore() {
     <>
       <ScreenHeader title="More" />
       <Card>{items.map((m) => <ListRow key={m.title} title={m.title} sub={m.sub} onClick={m.go} right={<span className="m">›</span>} />)}</Card>
+      <RoleSwitch />
     </>
   );
 }
