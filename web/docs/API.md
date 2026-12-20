@@ -14,13 +14,13 @@ Response and request shapes are the TypeScript types in `src/types.ts`. They are
 | Method | Path | HubApi call | Notes |
 |---|---|---|---|
 | POST | `/auth/profile` | `auth.signUp` | called after Firebase `createUserWithEmailAndPassword`; body `{ name, phone, accountType, contactConsent }`, `accountType` is `church` or `individual`. Email is required; phone-only sign-up is not supported yet |
-| (Firebase) | `auth.verifyCode` | no backend call and no SMS code: the app reloads the Firebase user and checks `emailVerified` after the person opens the emailed verification link; the code argument is ignored |
-| (Firebase) | `auth.resendCode` | resends the Firebase verification email |
+| POST | `/auth/email-otp/request` | `auth.resendCode` | bearer required; emails a 6-digit code (HMAC-hashed in Firestore `emailOtps/{uid}`, 10-min expiry, 60s resend cooldown). `503 {message}` when no mail sender is configured on hub-api (`RESEND_API_KEY` or `SMTP_*` env); never fakes a send. `{alreadyVerified:true}` when already verified |
+| POST | `/auth/email-otp/verify` | `auth.verifyCode` | body `{code}`; max 5 attempts, `410` expired, `429` too many attempts; on success marks the Firebase user `emailVerified` via Admin SDK and sets `users/{uid}.emailVerified` |
 | POST | `/auth/login-role` | `auth.login` | called after Firebase `signInWithEmailAndPassword` (email only, no phone log-in); body `{}`; returns `{ role }`. With an empty password and a demo role hint, the app starts the demo sandbox instead and does not call this |
 | (Firebase) | `auth.requestReset` | `sendPasswordResetEmail`; the person sets the new password from the emailed link |
 | (none) | `auth.resetPassword` | always throws "Use the reset link sent to your email to set a new password" |
 | (Firebase) | `auth.logout` | Firebase `signOut` and clears the demo flag; no backend call |
-| GET | `/session` | `session.bootstrap` | display name, current church (with `status`) and unread count; called on every navigation |
+| GET | `/session` | `session.bootstrap` | display name, current church (with `status`), unread count, `phone`, `phoneVerified`, `emailVerified`; called on every navigation |
 | GET | `/churches?q=` | `churches.search` | verified churches only |
 | GET | `/me/churches` | `churches.mine` | |
 | POST | `/churches/join-requests` | `churches.requestJoin` | |

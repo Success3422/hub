@@ -349,6 +349,10 @@ const server = http.createServer((req, res) => {
         service: "hub-api",
         paystackConfigured: Boolean(secretKey),
         firestoreConfigured: Boolean(db),
+        emailOtpConfigured: Boolean(
+          process.env.RESEND_API_KEY ||
+          (process.env.SMTP_HOST && process.env.SMTP_USER &&
+            process.env.SMTP_PASS)),
       }),
     );
   }

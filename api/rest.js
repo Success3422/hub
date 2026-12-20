@@ -35,6 +35,10 @@
 const crypto = require("crypto");
 const QRCode = require("qrcode");
 const {computeStreak, weekKeyForMs, addWeeks, lagosDate} = require("./streaks");
+const {
+  CODE_TTL_MS, generateCode, hashCode, evaluateRequest, evaluateVerify,
+  otpEmail, createMailer,
+} = require("./email-otp");
 
 const PAYSTACK_API = "https://api.paystack.co";
 const ALLOWED_ORIGINS = [
@@ -313,9 +317,18 @@ async function parseBody(req) {
  * @param {() => object|null} deps.getDb Firestore instance
  * @param {string} deps.paystackSecret Paystack secret key (test mode)
  * @param {Function} [deps.fetchFn] fetch override (tests)
+ * @param {object|null} [deps.mailer] email OTP mailer; undefined = build
+ *   from env, null = no sender configured (OTP request returns 503)
+ * @param {string} [deps.otpSecret] HMAC secret for stored code hashes
+ * @param {Function} [deps.now] clock override (tests)
  */
 function createRestHandler(deps) {
   const fetchFn = deps.fetchFn || fetch;
+  const mailer = deps.mailer !== undefined ? deps.mailer
+    : createMailer(process.env, {fetchFn});
+  const otpSecret = deps.otpSecret || process.env.EMAIL_OTP_SECRET ||
+    process.env.JOB_SECRET || "";
+  const now = deps.now || Date.now;
 
   function sendJson(req, res, status, payload) {
     const headers = {"Content-Type": "application/json"};
@@ -782,6 +795,75 @@ function createRestHandler(deps) {
     c.send(200, {message: "Profile saved"});
   });
 
+  // Email OTP verification (Firebase Auth has no email-code flow).
+  route("POST", /^\/auth\/email-otp\/request$/, async (c) => {
+    if (c.ctx.demo) fail(403, "Demo accounts do not need verification");
+    const email = c.ctx.decoded.email;
+    if (!email) fail(400, "This account has no email address");
+    if (c.ctx.decoded.email_verified || c.ctx.user?.emailVerified) {
+      return c.send(200, {alreadyVerified: true});
+    }
+    if (!mailer || !otpSecret) {
+      fail(503, "Email verification is not set up yet " +
+        "(mail sender not configured). You can verify later");
+    }
+    const ref = c.db.collection("emailOtps").doc(c.ctx.uid);
+    const existing = await ref.get();
+    const gate = evaluateRequest(
+      existing.exists ? existing.data() : null, now());
+    if (!gate.ok) {
+      return c.send(gate.status, {
+        message: gate.message, retryAfterSeconds: gate.retryAfterSeconds});
+    }
+    const code = generateCode();
+    try {
+      await mailer.send(otpEmail(email, code));
+    } catch (error) {
+      console.error("Email OTP send failed", error.message);
+      fail(502, "Could not send the verification email. Try again");
+    }
+    await ref.set({
+      email,
+      codeHash: hashCode(otpSecret, c.ctx.uid, email, code),
+      expiresAt: now() + CODE_TTL_MS,
+      attempts: 0,
+      lastSentAt: now(),
+      createdAt: new Date(),
+    });
+    c.send(200, {sent: true, expiresInSeconds: CODE_TTL_MS / 1000});
+  });
+  route("POST", /^\/auth\/email-otp\/verify$/, async (c) => {
+    if (c.ctx.demo) fail(403, "Demo accounts do not need verification");
+    const email = c.ctx.decoded.email;
+    if (!email) fail(400, "This account has no email address");
+    if (c.ctx.decoded.email_verified || c.ctx.user?.emailVerified) {
+      return c.send(200, {verified: true, alreadyVerified: true});
+    }
+    const code = String(c.body.code || "").trim();
+    if (!/^\d{6}$/.test(code)) {
+      fail(400, "Enter the 6-digit code from your email");
+    }
+    if (!otpSecret) fail(503, "Email verification is not set up yet");
+    const ref = c.db.collection("emailOtps").doc(c.ctx.uid);
+    const snap = await ref.get();
+    const record = snap.exists ? snap.data() : null;
+    const verdict = evaluateVerify(
+      record, hashCode(otpSecret, c.ctx.uid, email, code), now());
+    if (!verdict.ok) {
+      if (record && verdict.status === 400 && verdict.attemptsLeft !== undefined) {
+        await ref.set({attempts: (record.attempts || 0) + 1}, {merge: true});
+      }
+      return c.send(verdict.status, {
+        message: verdict.message, attemptsLeft: verdict.attemptsLeft});
+    }
+    await ref.delete();
+    await c.admin.auth().updateUser(c.ctx.uid, {emailVerified: true});
+    await c.db.collection("users").doc(c.ctx.uid).set({
+      emailVerified: true, emailVerifiedAt: new Date(), updatedAt: new Date(),
+    }, {merge: true});
+    c.send(200, {verified: true});
+  });
+
   route("GET", /^\/session$/, async (c) => {
     const ctx = c.ctx;
     let unread = 0;
@@ -796,6 +878,10 @@ function createRestHandler(deps) {
       church: ctx.churchRef
         ? churchSummary(ctx.churchId, ctx.church) : null,
       unreadNotifications: unread,
+      phone: ctx.user?.phone || ctx.decoded.phone_number || "",
+      phoneVerified: Boolean(ctx.decoded.phone_number),
+      emailVerified: Boolean(ctx.decoded.email_verified ||
+        ctx.user?.emailVerified),
     });
   });
 
@@ -1114,6 +1200,9 @@ function createRestHandler(deps) {
       phone: c.ctx.member?.phone || c.ctx.user?.phone ||
         c.ctx.decoded.phone_number || "",
       churches: await myChurches(c.ctx, c.db),
+      phoneVerified: Boolean(c.ctx.decoded.phone_number),
+      emailVerified: Boolean(c.ctx.decoded.email_verified ||
+        c.ctx.user?.emailVerified),
       contactConsent: c.ctx.user?.contactConsent ?? false,
       givingReminders: c.ctx.user?.givingReminders ?? true,
     });
@@ -2067,7 +2156,8 @@ function createRestHandler(deps) {
 
       // Credential auth is Firebase Auth on the frontend.
       if (req.method === "POST" && path.startsWith("/auth/") &&
-          !["/auth/logout", "/auth/login-role", "/auth/profile"]
+          !["/auth/logout", "/auth/login-role", "/auth/profile",
+            "/auth/email-otp/request", "/auth/email-otp/verify"]
             .includes(path)) {
         req.resume();
         return sendJson(req, res, 400, {message: "Use Firebase Auth"});

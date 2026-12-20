@@ -55,13 +55,16 @@ Set `VITE_API_URL` and the screens talk to the backend through `src/api/http.ts`
 the types in `src/types.ts` are the contract. There are no cookies: every request sends `Authorization: Bearer <Firebase ID token>`.
 
 - **Auth is Firebase** (web SDK, config in `src/firebase.ts` for project `hub-church-reecy`, app `hub-web`; a Firebase web
-  config is public, it is not a secret). Sign-up creates the Firebase user, sets the display name, emails a verification
-  link, then posts the profile to `POST /auth/profile`. Log-in signs in with Firebase, then asks the backend
+  config is public, it is not a secret). Sign-up creates the Firebase user, sets the display name, posts the profile to
+  `POST /auth/profile`, then the verify screen requests a 6-digit email OTP from hub-api
+  (`POST /auth/email-otp/request` + `/verify`; hashed at rest, 10-min expiry, 5 attempts, 60s resend cooldown).
+  Log-in signs in with Firebase, then asks the backend
   `POST /auth/login-role` which role to open.
 - **Honest limitations:** an email address is required to create an account and to log in; phone-only sign-up and
-  phone-number log-in are not supported yet (the phone number is still collected on the profile). Verification is the
-  link Firebase emails, not an SMS code: the verify screen checks `emailVerified` when you tap Verify, and the old
-  six-digit code is not used. Password reset is also an emailed link; there is no code to type into the app.
+  phone-number log-in are not supported (the phone number is collected on the profile only). Email OTP needs a mail
+  sender on hub-api (`RESEND_API_KEY` preferred, or `SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS`, optional `MAIL_FROM`);
+  until one is set the request endpoint returns an honest 503 and the verify screen offers Verify later. Nothing is
+  gated on verification yet. Password reset is still Firebase's emailed link.
 - **Explore Demo** signs in anonymously with Firebase, sets `localStorage hub.demo=1`, and every request also sends
   `x-hub-demo: 1` and `x-hub-role: <role from the demo switcher>`, so the backend serves sandbox data only. The demo
   account chips on the login screen do the same for the picked role when the password is left empty. Demo gifts return

@@ -18,3 +18,17 @@ services:
         sync: false # Firebase service-account JSON as one string, set in dashboard
       - key: JOB_SECRET
         sync: false # guards POST /jobs/streak-breaks (x-job-secret header)
+      - key: RESEND_API_KEY
+        sync: false # email OTP sender (preferred); unset = OTP request returns 503
+      - key: MAIL_FROM
+        sync: false # optional sender, e.g. Hub <onboarding@resend.dev>
+      - key: SMTP_HOST
+        sync: false # alternative email OTP sender (with SMTP_PORT/USER/PASS)
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_OTP_SECRET
+        sync: false # optional HMAC secret for stored OTP hashes (falls back to JOB_SECRET)

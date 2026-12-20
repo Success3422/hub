@@ -8,6 +8,7 @@ import type * as T from '../types';
 export interface HubApi {
   auth: {
     signUp(i: { accountType: T.AccountType; name: string; phone: string; email?: string; password: string; contactConsent: boolean }): Promise<void>;
+    /** Email OTP: verifyCode submits the 6-digit code, resendCode sends a new one. */
     verifyCode(code: string): Promise<void>;
     resendCode(): Promise<void>;
     login(i: { identifier: string; password: string; roleHint?: T.Role }): Promise<{ role: T.Role }>;

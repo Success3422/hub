@@ -16,7 +16,7 @@ once the repo exists.
 ## 3. Accounts, churches, membership
 - [x] Web app scaffold (React/TS, Shay's frontend in web/, GitHub Pages) — replaces Flutter scaffold with Firebase (Auth, Firestore, FCM) — UI later, backend first
 - [x] Backend scaffold: firebase.json, Cloud Functions (TypeScript), emulator config, docs/backend-setup.md
-- [x] Individual sign-up (email/password via Firebase Auth; phone captured, SMS verify not yet) (phone preferred, email) with consent capture
+- [x] Individual sign-up (email/password via Firebase Auth; phone captured as profile data; email OTP verification via hub-api, mail sender key pending) with consent capture
 - [x] Church registration + proof upload metadata + super-admin verification queue (storage bucket + superAdmin claim pending)
 - [x] Backend: registerChurch + setChurchVerification functions, Storage rules for proof uploads
 - [x] Church search, join request, admin approval

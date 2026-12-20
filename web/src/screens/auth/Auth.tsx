@@ -46,6 +46,7 @@ export function SignUpScreen() {
     try {
       await api.auth.signUp({ accountType: s.accountType, name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim(), password: f.password, contactConsent: consent });
       setPending('email', f.email.trim());
+      setPending('phone', f.phone.trim());
       nav.go('verify');
     } catch (e) { toast(`Couldn’t create account: ${e instanceof Error ? e.message : 'try again'}`); } finally { setBusy(false); }
   };
@@ -66,29 +67,51 @@ export function SignUpScreen() {
 
 export function VerifyScreen() {
   const nav = useNav(), s = useSession(), api = useApi(), toast = useToast();
-  const [left, setLeft] = useState(30);
+  const [code, setCode] = useState('');
+  const [left, setLeft] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [sendError, setSendError] = useState('');
   const email = getPending('email');
+  const church = s.accountType === 'church';
+  const proceed = () => {
+    s.signIn(church ? 'admin' : 'member');
+    nav.go(church ? 'cprof' : 'find');
+  };
+  const request = async () => {
+    setSendError('');
+    try {
+      await api.auth.resendCode();
+      setSent(true);
+      setLeft(60);
+      toast('Code sent. Check your email');
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'try again';
+      setSendError(msg);
+      toast(`Couldn’t send code: ${msg}`);
+    }
+  };
+  // Send the first code as soon as the screen opens.
+  useEffect(() => { void request(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((l) => l - 1), 1000); return () => clearTimeout(t); }, [left]);
   const submit = async () => {
+    if (!/^\d{6}$/.test(code.trim())) { toast('Enter the 6-digit code from your email'); return; }
     setBusy(true);
     try {
-      await api.auth.verifyCode('');
-      const church = s.accountType === 'church';
-      s.signIn(church ? 'admin' : 'member');
-      nav.go(church ? 'cprof' : 'find');
-    } catch (e) { toast(`Couldn’t verify: ${e instanceof Error ? e.message : 'open the link in your email, then tap Verify again'}`); } finally { setBusy(false); }
-  };
-  const resend = async () => {
-    try { await api.auth.resendCode(); setLeft(30); toast('Verification email sent'); }
-    catch (e) { toast(`Couldn’t resend: ${e instanceof Error ? e.message : 'try again'}`); }
+      await api.auth.verifyCode(code.trim());
+      toast('Email verified');
+      proceed();
+    } catch (e) { toast(`Couldn’t verify: ${e instanceof Error ? e.message : 'check the code and try again'}`); } finally { setBusy(false); }
   };
   return (
     <>
-      <FlowTitle title="Verify your email" sub={`We sent a verification link to ${email || 'your email'}. Open it, then come back and tap Verify.`} onBack={() => nav.go('signup')} />
-      {left > 0 ? <p className="m" style={{ marginTop: 14 }}>Resend email in 0:{String(left).padStart(2, '0')}</p>
-        : <button type="button" className="lk" onClick={resend}>Resend verification email</button>}
-      <Button disabled={busy} onClick={submit}>{busy ? 'Checking…' : 'Verify'}</Button>
+      <FlowTitle title="Verify your email" sub={sent ? `We emailed a 6-digit code to ${email || 'your email'}. It expires in 10 minutes.` : `We’ll email a 6-digit code to ${email || 'your email'}.`} onBack={() => nav.go('signup')} />
+      <Field label="Verification code" value={code} onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} placeholder="123456" inputMode="numeric" />
+      {sendError && <p className="m" style={{ marginTop: 10 }}>{sendError}</p>}
+      {left > 0 ? <p className="m" style={{ marginTop: 14 }}>Resend code in 0:{String(left).padStart(2, '0')}</p>
+        : <button type="button" className="lk" onClick={request}>Resend code</button>}
+      <Button disabled={busy} onClick={submit}>{busy ? 'Verifying…' : 'Verify'}</Button>
+      <button type="button" className="lk" onClick={proceed}>Verify later</button>
     </>
   );
 }

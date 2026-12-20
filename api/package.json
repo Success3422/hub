@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "firebase-admin": "^12.7.0",
+    "nodemailer": "^10.6.8",
     "qrcode": "^1.5.4"
   },
   "description": "Hub API for Render free tier: Paystack webhook + Monday streak-break sweep (Firebase Spark cannot deploy Cloud Functions).",

@@ -1,7 +1,6 @@
 import {
   createUserWithEmailAndPassword,
   reload,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInAnonymously,
   signInWithEmailAndPassword,
@@ -21,7 +20,8 @@ import type { GiveResult, Role } from '../types';
  * In Explore Demo the user is signed in anonymously and requests also carry
  * `x-hub-demo: 1` and `x-hub-role: <role>` so the backend serves sandbox data
  * for the role picked in the demo switcher. See README "Wiring" for the
- * honest limitations (email required, verification link, no SMS code).
+ * honest limitations (email required; verification is a 6-digit email
+ * OTP from hub-api, password reset still uses Firebase's email link).
  */
 
 const ROLES: Role[] = ['member', 'admin', 'treasurer', 'super'];
@@ -151,28 +151,22 @@ export function createHttpApi(base: string): HubApi {
         try {
           const cred = await createUserWithEmailAndPassword(auth, email, i.password);
           await updateProfile(cred.user, { displayName: i.name });
-          await sendEmailVerification(cred.user);
+          // No Firebase verification link: the verify screen requests a
+          // 6-digit email OTP from hub-api instead.
         } catch (e) { throw authError(e); }
         await post('/auth/profile', {
           name: i.name, phone: i.phone, accountType: i.accountType, contactConsent: i.contactConsent,
         });
       },
-      // The six digits on the verify screen are not used: verification is the
-      // link Firebase emails. Reload the user and check emailVerified.
-      verifyCode: async (_code) => {
+      // Email OTP: hub-api emails a 6-digit code (hashed at rest, 10-min
+      // expiry, 5 attempts) and marks the Firebase user emailVerified.
+      verifyCode: async (code) => {
+        await post('/auth/email-otp/verify', { code: code.trim() });
         const user = await currentUser();
-        if (!user) throw new Error('Click the verification link sent to your email, then tap Verify again');
-        await reload(user);
-        if (!user.emailVerified) {
-          throw new Error('Click the verification link sent to your email, then tap Verify again');
-        }
+        if (user) { try { await reload(user); await user.getIdToken(true); } catch { /* token refreshes on next call */ } }
       },
       resendCode: async () => {
-        const user = await currentUser();
-        if (!user) throw new Error('Sign up or log in first, then resend the verification email.');
-        if (!user.emailVerified) {
-          try { await sendEmailVerification(user); } catch (e) { throw authError(e); }
-        }
+        await post('/auth/email-otp/request', {});
       },
       login: async (i) => {
         // Demo account chips: no password + a picked role starts the demo
