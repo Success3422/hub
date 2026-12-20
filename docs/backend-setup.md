@@ -143,3 +143,12 @@ Admin SDK script; sign out/in to refresh the token.
 - If Blaze is ever added later, `firebase deploy --only functions`
   replaces the emulator + Render split with no code changes, and the
   Paystack webhook URL can point at the deployed function instead.
+- Google sign-in API-key referrers (fixed 2026-12-20): the Firebase
+  browser key is referrer-restricted, and the allowed list must
+  include `https://hub-church-reecy.firebaseapp.com/*` and
+  `https://hub-church-reecy.web.app/*` as well as
+  `https://devshaydez.github.io/*` and localhost. The OAuth handler
+  page lives on the firebaseapp.com origin and fetches the project
+  config with that referrer; without it Google sign-in lands on
+  "The requested action is invalid." Do not remove those referrers
+  when tightening the key.
