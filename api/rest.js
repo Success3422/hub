@@ -894,6 +894,8 @@ function createRestHandler(deps) {
         ? churchSummary(ctx.churchId, ctx.church) : null,
       unreadNotifications: unread,
       phone: ctx.user?.phone || ctx.decoded.phone_number || "",
+      email: ctx.user?.email || ctx.member?.email ||
+        ctx.decoded.email || "",
       phoneVerified: Boolean(ctx.decoded.phone_number),
       emailVerified: Boolean(ctx.decoded.email_verified ||
         ctx.user?.emailVerified),
@@ -1220,6 +1222,8 @@ function createRestHandler(deps) {
         c.ctx.decoded.name || "",
       phone: c.ctx.member?.phone || c.ctx.user?.phone ||
         c.ctx.decoded.phone_number || "",
+      email: c.ctx.member?.email || c.ctx.user?.email ||
+        c.ctx.decoded.email || "",
       churches: await myChurches(c.ctx, c.db),
       phoneVerified: Boolean(c.ctx.decoded.phone_number),
       emailVerified: Boolean(c.ctx.decoded.email_verified ||

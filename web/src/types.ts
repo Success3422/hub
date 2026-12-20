@@ -6,7 +6,7 @@ export type ChurchStatus = 'pending' | 'verified' | 'rejected';
 export interface ChurchSummary { id: string; name: string; location?: string; status: ChurchStatus }
 export interface Bootstrap {
   displayName: string; church: ChurchSummary | null; unreadNotifications: number;
-  phone?: string; phoneVerified?: boolean; emailVerified?: boolean;
+  phone?: string; email?: string; phoneVerified?: boolean; emailVerified?: boolean;
   name?: string; accountType?: AccountType | null; hasChurch?: boolean; profileComplete?: boolean;
 }
 export interface GoogleResult {
@@ -35,7 +35,7 @@ export interface MemberHome {
   streaks: Streaks; recap: Recap | null;
 }
 export interface Profile {
-  name: string; phone: string; phoneVerified?: boolean; emailVerified?: boolean; churches: MyChurch[]; contactConsent: boolean; givingReminders: boolean;
+  name: string; phone: string; email?: string; phoneVerified?: boolean; emailVerified?: boolean; churches: MyChurch[]; contactConsent: boolean; givingReminders: boolean;
 }
 export interface ProfilePrefs { contactConsent: boolean; givingReminders: boolean }
 export interface InviteInfo { id: string; church: string; role: string; sentBy: string; expiresInDays: number }

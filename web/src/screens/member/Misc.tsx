@@ -29,6 +29,7 @@ export function MemberProfile() {
           <Card style={{ textAlign: 'center' }}>
             <Avatar name={p.name || s.displayName} style={{ width: 72, height: 72, fontSize: 24, margin: '0 auto 10px' }} />
             <h3>{p.name || s.displayName || 'Your name'}</h3><p className="m">{p.phone}</p>
+            {p.email ? <p className="m">{p.email}</p> : null}
           </Card>
           <Card>
             <h3>My churches</h3>
