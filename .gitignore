@@ -22,6 +22,8 @@ ui-debug.log
 # Cloud Functions (TypeScript build output + deps)
 functions/node_modules/
 functions/lib/
+!web/src/lib/
+!web/src/lib/**
 node_modules/
 
 # Emulator secrets
