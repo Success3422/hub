@@ -309,6 +309,21 @@ async function parseBody(req) {
   }
 }
 
+/** Loose NG phone normalisation: 0803... / 234803... / +234 803... -> +234803... */
+function normalizePhone(raw) {
+  const digits = String(raw || "").replace(/[^0-9+]/g, "");
+  let phone = digits;
+  if (phone.startsWith("+234")) phone = "+234" + phone.slice(4).replace(/^0+/, "");
+  else if (phone.startsWith("234") && phone.length === 13) phone = "+" + phone;
+  else if (phone.startsWith("0") && phone.length === 11) phone = "+234" + phone.slice(1);
+  return /^\+[1-9][0-9]{9,14}$/.test(phone) ? phone : null;
+}
+
+/** Profile is complete when we have a name and a usable phone number. */
+function profileComplete(name, phone) {
+  return Boolean(String(name || "").trim()) && Boolean(normalizePhone(phone));
+}
+
 // ---------- handler ----------
 
 /**
@@ -882,6 +897,12 @@ function createRestHandler(deps) {
       phoneVerified: Boolean(ctx.decoded.phone_number),
       emailVerified: Boolean(ctx.decoded.email_verified ||
         ctx.user?.emailVerified),
+      name: ctx.user?.name || ctx.member?.name || ctx.decoded.name || "",
+      accountType: ctx.user?.accountType || null,
+      hasChurch: Boolean(ctx.churchRef),
+      profileComplete: ctx.demo ? true : profileComplete(
+        ctx.user?.name || ctx.member?.name || ctx.decoded.name,
+        ctx.user?.phone || ctx.member?.phone || ctx.decoded.phone_number),
     });
   });
 
@@ -1221,6 +1242,32 @@ function createRestHandler(deps) {
     await c.db.collection("users").doc(c.ctx.uid)
       .set(update, {merge: true});
     c.send(204);
+  });
+
+  // Complete-profile (Google sign-in): name + phone only, no password.
+  route("PUT", /^\/me\/profile$/, async (c) => {
+    if (c.ctx.demo) fail(403, "Demo profiles are read-only here");
+    const name = String(c.body.name || "").trim();
+    const phone = normalizePhone(c.body.phone);
+    if (!name) fail(400, "Add your name");
+    if (!phone) fail(400, "Add a valid phone number, e.g. 0803 000 0000");
+    const doc = {name, phone, updatedAt: new Date()};
+    if (["church", "individual"].includes(c.body.accountType)) {
+      doc.accountType = c.body.accountType;
+    }
+    if (c.body.contactConsent !== undefined) {
+      doc.contactConsent = c.body.contactConsent;
+    }
+    if (c.ctx.decoded.email) doc.email = c.ctx.decoded.email;
+    const ref = c.db.collection("users").doc(c.ctx.uid);
+    const existing = await ref.get();
+    if (!existing.exists) doc.createdAt = new Date();
+    await ref.set(doc, {merge: true});
+    c.send(200, {
+      name, phone, profileComplete: true,
+      accountType: doc.accountType || c.ctx.user?.accountType || null,
+      hasChurch: Boolean(c.ctx.churchRef), role: c.ctx.role,
+    });
   });
 
   route("GET", /^\/member\/invite$/, async (c) => {
@@ -2213,4 +2260,6 @@ module.exports = {
   parseMultipart,
   buildCsv,
   periodRange,
+  normalizePhone,
+  profileComplete,
 };

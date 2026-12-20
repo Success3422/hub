@@ -1,7 +1,9 @@
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   reload,
   sendPasswordResetEmail,
+  signInWithPopup,
   signInAnonymously,
   signInWithEmailAndPassword,
   signOut,
@@ -48,7 +50,12 @@ function authError(e: unknown): Error {
     'auth/user-disabled': 'This account has been disabled. Contact your church admin.',
     'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
     'auth/network-request-failed': 'No connection. Check your network and try again.',
-    'auth/operation-not-allowed': 'Email sign-in is not enabled for Hub yet. Tell the Hub team.',
+    'auth/operation-not-allowed': 'That sign-in method is not enabled for Hub yet. Tell the Hub team.',
+    'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
+    'auth/popup-blocked': 'Your browser blocked the Google popup. Allow popups for this site and try again.',
+    'auth/cancelled-popup-request': 'Google sign-in was interrupted. Try again.',
+    'auth/account-exists-with-different-credential': 'An account with this email already exists. Log in with your password instead.',
+    'auth/unauthorized-domain': 'This site is not authorised for Google sign-in yet. Tell the Hub team.',
   };
   if (messages[code]) return new Error(messages[code]);
   return e instanceof Error ? e : new Error('Something went wrong. Try again.');
@@ -96,11 +103,16 @@ export function createHttpApi(base: string): HubApi {
       // No signed-in user: still call, so the backend's 401 message surfaces.
     }
 
-    const res = await fetch(root + path, {
-      method,
-      headers,
-      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
-    });
+    let res: Response;
+    try {
+      res = await fetch(root + path, {
+        method,
+        headers,
+        body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      });
+    } catch {
+      throw new Error('No connection. Check your network and try again');
+    }
     const text = res.status === 204 ? '' : await res.text();
     const data: unknown = text ? JSON.parse(text) : undefined;
     if (!res.ok) {
@@ -188,6 +200,33 @@ export function createHttpApi(base: string): HubApi {
         } catch (e) { throw authError(e); }
         const { role } = await post<{ role: Role }>('/auth/login-role', {});
         return { role: (ROLES as string[]).includes(role) ? role : 'member' };
+      },
+      signInWithGoogle: async () => {
+        setDemoMode(false);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        try {
+          await signInWithPopup(auth, provider);
+        } catch (e) { throw authError(e); }
+        const [{ role }, boot] = await Promise.all([
+          post<{ role: Role }>('/auth/login-role', {}),
+          get<{ name?: string; phone?: string; profileComplete?: boolean; accountType?: 'church' | 'individual' | null; hasChurch?: boolean }>('/session'),
+        ]);
+        return {
+          role: (ROLES as string[]).includes(role) ? role : 'member',
+          profileComplete: Boolean(boot.profileComplete),
+          name: boot.name ?? '', phone: boot.phone ?? '',
+          accountType: boot.accountType ?? null,
+          hasChurch: Boolean(boot.hasChurch),
+        };
+      },
+      completeProfile: async (i) => {
+        const r = await put<{ role: Role; name: string; phone: string; accountType: 'church' | 'individual' | null; hasChurch: boolean }>('/me/profile', i);
+        return {
+          role: (ROLES as string[]).includes(r.role) ? r.role : 'member',
+          profileComplete: true, name: r.name, phone: r.phone,
+          accountType: r.accountType, hasChurch: Boolean(r.hasChurch),
+        };
       },
       requestReset: async (identifier) => {
         const email = identifier.trim();

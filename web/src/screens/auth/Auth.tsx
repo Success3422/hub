@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { Field, Toggle } from '../../components/ui/Controls';
@@ -11,7 +11,93 @@ import { useNav } from '../../hooks/useNav';
 import { getPending, setPending } from '../../lib/pending';
 import { useSession } from '../../state/session';
 import { useToast } from '../../state/toast';
-import type { AccountType, Role } from '../../types';
+import type { AccountType, GoogleResult, Role } from '../../types';
+
+
+/** Official multicolour G mark, sized to sit with the button label. */
+function GoogleMark() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" style={{ flex: 'none' }}>
+      <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z" />
+      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
+    </svg>
+  );
+}
+
+/**
+ * Google sign-in shared by login and sign-up. Routes by backend truth:
+ * incomplete profile -> complete-profile, in a church -> straight in,
+ * otherwise -> account type (profile already done, no password step).
+ */
+function useGoogle() {
+  const nav = useNav(), s = useSession(), api = useApi(), toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const route = (r: GoogleResult) => {
+    s.signIn(r.role);
+    if (r.accountType) s.setAccountType(r.accountType);
+    setPending('name', r.name);
+    setPending('phone', r.phone);
+    if (!r.profileComplete) { nav.go('complete'); return; }
+    setPending('profileDone', '1');
+    if (r.hasChurch) nav.tab(r.role, TABS[r.role][0].slug);
+    else nav.go('acct');
+  };
+  const start = async () => {
+    setBusy(true);
+    try {
+      route(await api.auth.signInWithGoogle());
+    } catch (e) {
+      toast(`Couldn’t sign in with Google: ${e instanceof Error ? e.message : 'try again'}`);
+    } finally { setBusy(false); }
+  };
+  return { busy, start, route };
+}
+
+function GoogleButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <>
+      <p className="m" style={{ margin: '18px 0 0', textAlign: 'center' }}>or</p>
+      <Button variant="white" disabled={busy} onClick={onClick}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+        <GoogleMark />{busy ? 'Opening Google…' : 'Continue with Google'}
+      </Button>
+    </>
+  );
+}
+
+export function CompleteProfileScreen() {
+  const nav = useNav(), s = useSession(), api = useApi(), toast = useToast();
+  const google = useGoogle();
+  const [name, setName] = useState(getPending('name'));
+  const [phone, setPhone] = useState(getPending('phone'));
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!name.trim() || phone.replace(/\D/g, '').length < 10) {
+      toast('Add your name and a valid phone number, e.g. 0803 000 0000');
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await api.auth.completeProfile({
+        name: name.trim(), phone: phone.trim(), accountType: s.accountType,
+      });
+      toast('Profile saved');
+      google.route(r);
+    } catch (e) {
+      toast(`Couldn’t save profile: ${e instanceof Error ? e.message : 'try again'}`);
+    } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <FlowTitle title="Complete your profile" sub="Google confirmed your email. Add your name and phone number to finish. No password needed." onBack={nav.landing} />
+      <Field label="Full name" value={name} onChange={setName} placeholder="Your full name" />
+      <Field label="Phone number" value={phone} onChange={setPhone} placeholder="+234 800 000 0000" inputMode="tel" />
+      <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Continue'}</Button>
+    </>
+  );
+}
 
 export function AccountTypeScreen() {
   const nav = useNav(), s = useSession();
@@ -28,13 +114,17 @@ export function AccountTypeScreen() {
           <div style={{ textAlign: 'left' }}><b>{o.title}</b><p className="m">{o.text}</p></div>
         </button>
       ))}
-      <Button onClick={() => nav.go('signup')}>Continue</Button>
+      <Button onClick={() => {
+        if (getPending('profileDone') === '1') nav.go(s.accountType === 'church' ? 'cprof' : 'find');
+        else nav.go('signup');
+      }}>Continue</Button>
     </>
   );
 }
 
 export function SignUpScreen() {
   const nav = useNav(), s = useSession(), api = useApi(), toast = useToast();
+  const google = useGoogle();
   const church = s.accountType === 'church';
   const [f, setF] = useState({ name: '', phone: '', email: '', password: '' });
   const [consent, setConsent] = useState(true);
@@ -61,6 +151,7 @@ export function SignUpScreen() {
         <ListRow title={church ? 'I agree to the privacy terms' : 'Church can contact me'} sub={church ? undefined : 'I agree to the privacy terms'} right={<Toggle on={consent} onChange={setConsent} label="Consent" />} />
       </div>
       <Button disabled={busy} onClick={submit}>{busy ? 'Creating…' : 'Create account'}</Button>
+      <GoogleButton busy={google.busy} onClick={google.start} />
     </>
   );
 }
@@ -68,6 +159,17 @@ export function SignUpScreen() {
 export function VerifyScreen() {
   const nav = useNav(), s = useSession(), api = useApi(), toast = useToast();
   const [code, setCode] = useState('');
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const setDigit = (i: number, v: string) => {
+    const digits = v.replace(/\D/g, '');
+    if (!digits) {
+      setCode((c) => (c.slice(0, i) + ' ' + c.slice(i + 1)).slice(0, 6));
+      return;
+    }
+    const next = (code.padEnd(6, ' ').slice(0, i) + digits + code.slice(i + digits.length)).slice(0, 6);
+    setCode(next);
+    boxes.current[Math.min(i + digits.length, 5)]?.focus();
+  };
   const [left, setLeft] = useState(0);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -95,10 +197,10 @@ export function VerifyScreen() {
   useEffect(() => { void request(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((l) => l - 1), 1000); return () => clearTimeout(t); }, [left]);
   const submit = async () => {
-    if (!/^\d{6}$/.test(code.trim())) { toast('Enter the 6-digit code from your email'); return; }
+    if (!/^\d{6}$/.test(code.replace(/\s/g, ''))) { toast('Enter the 6-digit code from your email'); return; }
     setBusy(true);
     try {
-      await api.auth.verifyCode(code.trim());
+      await api.auth.verifyCode(code.replace(/\s/g, ''));
       toast('Email verified');
       proceed();
     } catch (e) { toast(`Couldn’t verify: ${e instanceof Error ? e.message : 'check the code and try again'}`); } finally { setBusy(false); }
@@ -106,7 +208,17 @@ export function VerifyScreen() {
   return (
     <>
       <FlowTitle title="Verify your email" sub={sent ? `We emailed a 6-digit code to ${email || 'your email'}. It expires in 10 minutes.` : `We’ll email a 6-digit code to ${email || 'your email'}.`} onBack={() => nav.go('signup')} />
-      <Field label="Verification code" value={code} onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} placeholder="123456" inputMode="numeric" />
+      <div className="otp" role="group" aria-label="Verification code">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <input key={i} ref={(el) => { boxes.current[i] = el; }}
+            value={(code[i] ?? '').trim()} inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'}
+            aria-label={`Digit ${i + 1}`}
+            onChange={(e) => setDigit(i, e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Backspace' && !(code[i] ?? '').trim() && i > 0) boxes.current[i - 1]?.focus();
+            }} />
+        ))}
+      </div>
       {sendError && <p className="m" style={{ marginTop: 10 }}>{sendError}</p>}
       {left > 0 ? <p className="m" style={{ marginTop: 14 }}>Resend code in 0:{String(left).padStart(2, '0')}</p>
         : <button type="button" className="lk" onClick={request}>Resend code</button>}
@@ -118,6 +230,7 @@ export function VerifyScreen() {
 
 export function LoginScreen() {
   const nav = useNav(), s = useSession(), api = useApi(), toast = useToast();
+  const google = useGoogle();
   const [id, setId] = useState(''), [pw, setPw] = useState('');
   const [hint, setHint] = useState<Role>('member');
   const [busy, setBusy] = useState(false);
@@ -136,6 +249,7 @@ export function LoginScreen() {
       <Field label="Password" value={pw} onChange={setPw} type="password" placeholder="Your password" />
       <button type="button" className="lk" onClick={() => nav.go('reset')}>Forgot password?</button>
       <Button disabled={busy} onClick={submit}>{busy ? 'Logging in…' : 'Log in'}</Button>
+      <GoogleButton busy={google.busy} onClick={google.start} />
       {DEMO_ENABLED && (
         <>
           <p className="m" style={{ margin: '18px 0 8px' }}>Demo accounts</p>

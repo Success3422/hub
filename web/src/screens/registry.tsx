@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import type { FlowId } from '../hooks/useNav';
 import type { Role } from '../types';
-import { AccountTypeScreen, LoginScreen, ResetScreen, SignUpScreen, VerifyScreen } from './auth/Auth';
+import { AccountTypeScreen, CompleteProfileScreen, LoginScreen, ResetScreen, SignUpScreen, VerifyScreen } from './auth/Auth';
 import { ChurchProfileScreen, FundsDepartmentsScreen, PayoutScreen, VerifyChurchScreen } from './setup/Setup';
 import { FindChurchScreen, JoinScreen, MyChurchesScreen } from './member/Join';
 import { MemberHome } from './member/Home';
@@ -23,7 +23,7 @@ export const APP_SCREENS: Record<Role, Record<string, ComponentType>> = {
 
 /** Full-screen flows opened from anywhere with `nav.go(id)`. */
 export const FLOWS: Record<FlowId, ComponentType> = {
-  acct: AccountTypeScreen, signup: SignUpScreen, verify: VerifyScreen, login: LoginScreen, reset: ResetScreen,
+  acct: AccountTypeScreen, signup: SignUpScreen, verify: VerifyScreen, login: LoginScreen, reset: ResetScreen, complete: CompleteProfileScreen,
   cprof: ChurchProfileScreen, cver: () => <VerifyChurchScreen mode="setup" />, cpay: PayoutScreen, cfund: FundsDepartmentsScreen,
   find: FindChurchScreen, join: JoinScreen, mych: MyChurchesScreen, ann: AnnouncementsScreen, notif: NotificationsScreen,
   invite: InviteScreen, recap: RecapScreen, mg: MyGivingScreen,

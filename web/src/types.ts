@@ -4,7 +4,15 @@ export type Tone = 'ok' | 'w' | 'e';
 export type ChurchStatus = 'pending' | 'verified' | 'rejected';
 
 export interface ChurchSummary { id: string; name: string; location?: string; status: ChurchStatus }
-export interface Bootstrap { displayName: string; church: ChurchSummary | null; unreadNotifications: number; phone?: string; phoneVerified?: boolean; emailVerified?: boolean }
+export interface Bootstrap {
+  displayName: string; church: ChurchSummary | null; unreadNotifications: number;
+  phone?: string; phoneVerified?: boolean; emailVerified?: boolean;
+  name?: string; accountType?: AccountType | null; hasChurch?: boolean; profileComplete?: boolean;
+}
+export interface GoogleResult {
+  role: Role; profileComplete: boolean; name: string; phone: string;
+  accountType: AccountType | null; hasChurch: boolean;
+}
 export interface MyChurch { church: ChurchSummary; membership: 'approved' | 'pending'; since?: string; memberCount?: number }
 
 export interface Leader { id: string; name: string; title: string }

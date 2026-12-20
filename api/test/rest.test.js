@@ -5,6 +5,7 @@ const {
   isAllowedOrigin, mapRole, demoPersona, streakSide, recapTopPct,
   expenseDecisionCheck, adminMemberRow, validateGiveAmount,
   distanceMeters, parseMultipart, buildCsv, periodRange,
+  normalizePhone, profileComplete,
 } = require("../rest");
 const {weekKeyForMs, addWeeks} = require("../streaks");
 
@@ -173,4 +174,21 @@ test("distance and period helpers behave", () => {
   assert.equal(new Date(month.endMs).toISOString(),
     "2026-12-31T23:00:00.000Z");
   assert.equal(buildCsv([["a", 'b,"c"']]), 'a,"b,""c"""\n');
+});
+
+test("normalizePhone accepts loose NG formats, rejects junk", () => {
+  assert.equal(normalizePhone("0803 000 0000"), "+2348030000000");
+  assert.equal(normalizePhone("+234 803 000 0000"), "+2348030000000");
+  assert.equal(normalizePhone("2348030000000"), "+2348030000000");
+  assert.equal(normalizePhone("+23408030000000"), "+2348030000000");
+  assert.equal(normalizePhone("12345"), null);
+  assert.equal(normalizePhone(""), null);
+  assert.equal(normalizePhone(undefined), null);
+});
+
+test("profileComplete needs a name and a usable phone", () => {
+  assert.equal(profileComplete("Adaeze Okafor", "0803 000 0000"), true);
+  assert.equal(profileComplete("", "0803 000 0000"), false);
+  assert.equal(profileComplete("Adaeze", ""), false);
+  assert.equal(profileComplete(null, null), false);
 });

@@ -13,6 +13,8 @@ export const emptyApi: HubApi = {
   auth: {
     signUp: ok, verifyCode: ok, resendCode: ok, requestReset: ok, resetPassword: ok, logout: ok,
     login: async ({ roleHint }) => ({ role: roleHint ?? 'member' }),
+    signInWithGoogle: async () => ({ role: 'member' as const, profileComplete: true, name: '', phone: '', accountType: null, hasChurch: false }),
+    completeProfile: async (i) => ({ role: 'member' as const, profileComplete: true, name: i.name, phone: i.phone, accountType: i.accountType, hasChurch: false }),
   },
   session: { bootstrap: async () => ({ displayName: '', church: null, unreadNotifications: 0 }) },
   churches: {

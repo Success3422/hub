@@ -12,6 +12,9 @@ export interface HubApi {
     verifyCode(code: string): Promise<void>;
     resendCode(): Promise<void>;
     login(i: { identifier: string; password: string; roleHint?: T.Role }): Promise<{ role: T.Role }>;
+    /** Firebase Google provider; profileComplete=false routes to complete-profile. */
+    signInWithGoogle(): Promise<T.GoogleResult>;
+    completeProfile(i: { name: string; phone: string; accountType: T.AccountType }): Promise<T.GoogleResult>;
     requestReset(identifier: string): Promise<void>;
     resetPassword(i: { identifier: string; code: string; password: string }): Promise<void>;
     logout(): Promise<void>;

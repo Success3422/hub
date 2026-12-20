@@ -58,7 +58,9 @@ the types in `src/types.ts` are the contract. There are no cookies: every reques
   config is public, it is not a secret). Sign-up creates the Firebase user, sets the display name, posts the profile to
   `POST /auth/profile`, then the verify screen requests a 6-digit email OTP from hub-api
   (`POST /auth/email-otp/request` + `/verify`; hashed at rest, 10-min expiry, 5 attempts, 60s resend cooldown).
-  Log-in signs in with Firebase, then asks the backend
+  **Continue with Google** (login + sign-up) uses the Firebase Google provider popup; new Google users land on a
+  complete-profile screen asking name + phone only (no password, saved via `PUT /me/profile`), returning users with a
+  complete profile go straight in. Log-in signs in with Firebase, then asks the backend
   `POST /auth/login-role` which role to open.
 - **Honest limitations:** an email address is required to create an account and to log in; phone-only sign-up and
   phone-number log-in are not supported (the phone number is collected on the profile only). Email OTP needs a mail
