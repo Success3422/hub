@@ -6,7 +6,7 @@ Hub is a mobile church membership and donation management app. One app serves ma
 
 Degree project · Domain: Public Services
 
-**Status: backend first, UI later.** The backend is built and live
+**Status: web app live at https://devshaydez.github.io/hub/** (GitHub Pages, free). Shay's frontend (36 screens, React + TypeScript in `web/`) is wired to the live backend: Firebase Auth (email/password + anonymous demo), REST API on hub-api (Render free) implementing `web/docs/API.md`, Paystack test giving with webhook receipts, Explore Demo with role switcher over a per-visitor sandbox copy of the seeded demo church. Honest limits: sign-up needs email (verification/reset by email link, no SMS code yet), per-church Paystack subaccounts still need real settlement bank details, uploads store metadata until a Storage bucket exists, super admin needs a `superAdmin` custom claim (demo super works in demo). The backend is built and live
 on free tiers: Firebase project `hub-church-reecy` (Firestore rules
 and indexes deployed, Auth enabled, demo church seeded), TypeScript
 Cloud Functions (Paystack giving with server-side verification,
@@ -77,7 +77,7 @@ Each church sees only its own data. A member's giving is visible only to that me
 
 ## Tech stack
 
-- **App:** Flutter
+- **App:** React + TypeScript web app (`web/`, GitHub Pages); Flutter was the brief's plan
 - **Backend:** Firebase (login, database, server functions, notifications)
 - **Payments:** Paystack, built end to end and demonstrated in test mode
 - **Method:** Agile, built in short cycles with user feedback

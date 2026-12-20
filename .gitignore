@@ -38,3 +38,7 @@ GoogleService-Info.plist
 
 # OS
 .DS_Store
+
+# Web app
+web/node_modules/
+web/dist/

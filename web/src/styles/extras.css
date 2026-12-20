@@ -1,0 +1,22 @@
+/* Additions needed by the React build. */
+#root{display:contents}
+@media(max-width:500px){.phone{height:100dvh}}
+.btn.olive{background:var(--olive);box-shadow:none}
+.btn.white{background:#fff;color:var(--olive);box-shadow:none}
+.btn.danger{background:none;color:var(--err);box-shadow:none}
+.sm.danger{background:var(--err)}
+.sm.block{width:100%}
+.dt{width:54px;height:58px;border-radius:16px;background:var(--olive);color:#fff;display:grid;place-items:center;align-content:center;flex:none}
+.dt b{font-size:22px;line-height:1}.dt span{font-size:12px;opacity:.8}.dt.past{background:var(--line);color:var(--ink)}
+.ok-b.warn{background:rgba(154,91,0,.28);color:#ffd9a1}
+.sk{height:120px;margin-top:12px;overflow:hidden}
+.sk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);transform:translateX(-100%);animation:shm 1.4s infinite}
+@keyframes shm{to{transform:translateX(100%)}}
+.bell,.pill,.qg .dl,.hd{cursor:pointer}
+.bell i[hidden]{display:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+input[type=file]{display:none}
+.am[role=button]:focus-visible{outline:3px solid var(--amber);outline-offset:6px;border-radius:12px}
+@media(max-width:500px){.phone{width:100%}}
+.top button{white-space:nowrap}
+.top button:last-child{flex:none;padding:0 10px}

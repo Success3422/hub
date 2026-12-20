@@ -28,20 +28,26 @@ const http = require("http");
 const {verifyPaystackSignature, giftRecordingDecision} = require("./logic");
 const {verifyJobSecret, weekKeyForMs, streakBreakAlertsForMember} =
   require("./streaks");
+const {createRestHandler} = require("./rest");
 
 const PAYSTACK_API = "https://api.paystack.co";
 const secretKey = process.env.PAYSTACK_SECRET_KEY || "";
 const jobSecret = process.env.JOB_SECRET || "";
 
 let db = null;
+let adminApp = null;
 let firestoreError = null;
 try {
   const raw = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
   if (raw) {
     const admin = require("firebase-admin");
-    admin.initializeApp({
-      credential: admin.credential.cert(JSON.parse(raw)),
-    });
+    if (!admin.apps.length) {
+      admin.initializeApp({
+        credential: admin.credential.cert(JSON.parse(raw)),
+        storageBucket: process.env.FIREBASE_STORAGE_BUCKET || undefined,
+      });
+    }
+    adminApp = admin;
     db = admin.firestore();
   }
 } catch (error) {
@@ -328,6 +334,12 @@ function send(res, status, body) {
   res.end(body);
 }
 
+const restHandler = createRestHandler({
+  getAdmin: () => adminApp,
+  getDb: () => db,
+  paystackSecret: secretKey,
+});
+
 const server = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") {
     res.writeHead(200, {"Content-Type": "application/json"});
@@ -359,8 +371,17 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  send(res, 404, "Not found");
+  // Everything else is the REST API (see rest.js). Webhook, job and
+  // healthz above keep their exact existing behaviour.
+  restHandler(req, res).catch((error) => {
+    console.error(error);
+    if (!res.headersSent) {
+      res.writeHead(500, {"Content-Type": "application/json"});
+      res.end(JSON.stringify({message: "Something went wrong. Try again"}));
+    }
+  });
 });
+
 
 if (require.main === module) {
   const port = process.env.PORT || 3000;

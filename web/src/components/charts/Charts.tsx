@@ -1,0 +1,107 @@
+import { useId } from 'react';
+import type { Slice } from '../../types';
+import { ng, num } from '../../lib/format';
+
+export const PALETTE = ['var(--olive)', 'var(--amber)', '#C9A46A', '#8A8B63', '#6b4a2a'];
+
+/** Smooth trend line with a soft fill. Needs at least two points to draw. */
+export function Sparkline({ points, color = 'var(--amber)' }: { points: number[]; color?: string }) {
+  const id = useId().replace(/:/g, '');
+  if (points.length < 2) return <div style={{ height: 80, marginTop: 12 }} />;
+  const min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
+  const pts = points.map((v, i) => `${((i * 300) / (points.length - 1)).toFixed(1)},${(70 - ((v - min) / span) * 60).toFixed(1)}`).join(' ');
+  return (
+    <svg viewBox="0 0 300 80" style={{ width: '100%', marginTop: 12 }} role="img" aria-label="Trend line">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity=".35" /><stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`M${pts.replace(/ /g, ' L')} L300,80 L0,80Z`} fill={`url(#${id})`} />
+      <polyline fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={pts} />
+    </svg>
+  );
+}
+
+/** Weekly attendance: green part came, tan part did not. */
+export function AttendanceBars({ came, total }: { came: number[]; total: number }) {
+  const n = came.length || 8, step = 300 / n, w = Math.min(26, step * 0.7);
+  return (
+    <svg viewBox="0 0 300 90" style={{ width: '100%', marginTop: 12 }} role="img" aria-label="Weekly attendance, came and did not come">
+      {came.map((v, i) => {
+        const h = total ? (Math.min(v, total) / total) * 70 : 0, x = i * step + (step - w) / 2;
+        return (
+          <g key={i}>
+            <rect x={x} y={5 + 70 - h} width={w} height={h} rx="6" fill="var(--olive)" />
+            <rect x={x} y="5" width={w} height={Math.max(0, 70 - h - 2)} rx="6" fill="#EBD3B6" />
+          </g>
+        );
+      })}
+      <text x="6" y="88" fontSize="9" fill="var(--mute)">{n} weeks ago</text>
+      <text x="294" y="88" fontSize="9" fill="var(--mute)" textAnchor="end">Last Sunday</text>
+    </svg>
+  );
+}
+
+/** Money in (olive) and money out (amber) per week. */
+export function MoneyBars({ weeks }: { weeks: { in: number; out: number }[] }) {
+  const max = Math.max(1, ...weeks.flatMap((w) => [w.in, w.out])), step = 300 / Math.max(weeks.length, 1);
+  return (
+    <>
+      <svg viewBox="0 0 300 100" style={{ width: '100%', marginTop: 14 }} role="img" aria-label="Money in and out by week">
+        {weeks.map((w, i) => {
+          const a = (w.in / max) * 80, b = (w.out / max) * 80, x = i * step + (step - 36) / 2;
+          return (
+            <g key={i}>
+              <rect x={x} y={92 - a} width="16" height={a} rx="4" fill="var(--olive)" />
+              <rect x={x + 20} y={92 - b} width="16" height={b} rx="4" fill="var(--amber)" />
+            </g>
+          );
+        })}
+      </svg>
+      <div className="m" style={{ display: 'flex', gap: 16, marginTop: 6 }}><span>Money in</span><span>Money out</span></div>
+    </>
+  );
+}
+
+/** Pie chart with a legend: where money came from or where it went. */
+export function Donut({ data, center, sub }: { data: Slice[]; center: string; sub: string }) {
+  const total = data.reduce((a, d) => a + d.amount, 0), C = 2 * Math.PI * 40;
+  let offset = 0;
+  return (
+    <>
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+        <svg viewBox="0 0 100 100" style={{ width: 132, flex: 'none', transform: 'rotate(-90deg)' }} role="img" aria-label={`${sub} ${center}`}>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" strokeWidth="14" />
+          {total > 0 && data.map((d, i) => {
+            const len = (d.amount / total) * C, el = (
+              <circle key={d.name} cx="50" cy="50" r="40" fill="none" stroke={PALETTE[i % PALETTE.length]} strokeWidth="14"
+                strokeDasharray={`${Math.max(0, len - 1.5)} ${C - len + 1.5}`} strokeDashoffset={-offset} />
+            );
+            offset += len;
+            return el;
+          })}
+        </svg>
+        <div><p className="m">{sub}</p><b style={{ fontSize: 24, letterSpacing: '-.025em' }}>{center}</b></div>
+      </div>
+      <div style={{ marginTop: 10 }}>
+        {total === 0 && <p className="m" style={{ padding: '8px 0' }}>Nothing recorded for this period yet.</p>}
+        {data.map((d, i) => (
+          <div className="row" key={d.name}>
+            <i style={{ width: 12, height: 12, borderRadius: 4, background: PALETTE[i % PALETTE.length], flex: 'none' }} />
+            <div>{d.name}</div><b>{ng(d.amount)}</b>
+            <span className="m" style={{ minWidth: 40, textAlign: 'right' }}>{total ? Math.round((d.amount / total) * 100) : 0}%</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Today's QR code, generated by the backend as an image. */
+export function QrCode({ src }: { src: string | null }) {
+  if (!src) return <div className="up2" style={{ margin: '0 auto', width: 210, height: 210, display: 'grid', placeItems: 'center' }}>The code appears when attendance starts</div>;
+  return <img src={src} alt="Attendance QR code" width={210} height={210} style={{ display: 'block', margin: '0 auto', borderRadius: 12 }} />;
+}
+
+export const countLabel = (n: number): string => num(n);
