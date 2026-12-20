@@ -198,8 +198,8 @@ export function createHttpApi(base: string): HubApi {
         try {
           await signInWithEmailAndPassword(auth, identifier, i.password);
         } catch (e) { throw authError(e); }
-        const { role } = await post<{ role: Role }>('/auth/login-role', {});
-        return { role: (ROLES as string[]).includes(role) ? role : 'member' };
+        const r = await post<{ role: Role; roles?: Role[] }>('/auth/login-role', {});
+        return { role: (ROLES as string[]).includes(r.role) ? r.role : 'member', roles: r.roles };
       },
       signInWithGoogle: async () => {
         setDemoMode(false);
@@ -208,8 +208,8 @@ export function createHttpApi(base: string): HubApi {
         try {
           await signInWithPopup(auth, provider);
         } catch (e) { throw authError(e); }
-        const [{ role }, boot] = await Promise.all([
-          post<{ role: Role }>('/auth/login-role', {}),
+        const [{ role, roles }, boot] = await Promise.all([
+          post<{ role: Role; roles?: Role[] }>('/auth/login-role', {}),
           get<{ name?: string; phone?: string; profileComplete?: boolean; accountType?: 'church' | 'individual' | null; hasChurch?: boolean }>('/session'),
         ]);
         return {
@@ -217,15 +217,15 @@ export function createHttpApi(base: string): HubApi {
           profileComplete: Boolean(boot.profileComplete),
           name: boot.name ?? '', phone: boot.phone ?? '',
           accountType: boot.accountType ?? null,
-          hasChurch: Boolean(boot.hasChurch),
+          hasChurch: Boolean(boot.hasChurch), roles,
         };
       },
       completeProfile: async (i) => {
-        const r = await put<{ role: Role; name: string; phone: string; accountType: 'church' | 'individual' | null; hasChurch: boolean }>('/me/profile', i);
+        const r = await put<{ role: Role; roles?: Role[]; name: string; phone: string; accountType: 'church' | 'individual' | null; hasChurch: boolean }>('/me/profile', i);
         return {
           role: (ROLES as string[]).includes(r.role) ? r.role : 'member',
           profileComplete: true, name: r.name, phone: r.phone,
-          accountType: r.accountType, hasChurch: Boolean(r.hasChurch),
+          accountType: r.accountType, hasChurch: Boolean(r.hasChurch), roles: r.roles,
         };
       },
       requestReset: async (identifier) => {

@@ -1272,7 +1272,7 @@ function createRestHandler(deps) {
       await c.ctx.churchRef.collection("members").doc(c.ctx.memberId)
         .set({name, phone, updatedAt: new Date()}, {merge: true});
       return c.send(200, {name, phone, profileComplete: true,
-        accountType: null, hasChurch: true, role: c.ctx.role});
+        accountType: null, hasChurch: true, role: c.ctx.role, roles: c.ctx.roles});
     }
     const doc = {name, phone, updatedAt: new Date()};
     if (["church", "individual"].includes(c.body.accountType)) {
@@ -1295,7 +1295,7 @@ function createRestHandler(deps) {
     c.send(200, {
       name, phone, profileComplete: true,
       accountType: doc.accountType || c.ctx.user?.accountType || null,
-      hasChurch: Boolean(c.ctx.churchRef), role: c.ctx.role,
+      hasChurch: Boolean(c.ctx.churchRef), role: c.ctx.role, roles: c.ctx.roles,
     });
   });
 

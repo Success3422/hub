@@ -11,7 +11,7 @@ export interface HubApi {
     /** Email OTP: verifyCode submits the 6-digit code, resendCode sends a new one. */
     verifyCode(code: string): Promise<void>;
     resendCode(): Promise<void>;
-    login(i: { identifier: string; password: string; roleHint?: T.Role }): Promise<{ role: T.Role }>;
+    login(i: { identifier: string; password: string; roleHint?: T.Role }): Promise<{ role: T.Role; roles?: T.Role[] }>;
     /** Firebase Google provider; profileComplete=false routes to complete-profile. */
     signInWithGoogle(): Promise<T.GoogleResult>;
     completeProfile(i: { name: string; phone: string; accountType: T.AccountType }): Promise<T.GoogleResult>;

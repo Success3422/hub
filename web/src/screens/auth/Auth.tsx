@@ -41,6 +41,9 @@ function useGoogle() {
     setPending('phone', r.phone);
     if (!r.profileComplete) { nav.go('complete'); return; }
     setPending('profileDone', '1');
+    setPending('hasChurch', r.hasChurch ? '1' : '');
+    // Super admins choose how to continue; never forced into super.
+    if (r.roles?.includes('super')) { nav.go('rolechoice'); return; }
     if (r.hasChurch) nav.tab(r.role, TABS[r.role][0].slug);
     else nav.go('acct');
   };
@@ -117,6 +120,34 @@ export function AccountTypeScreen() {
       <Button onClick={() => {
         if (getPending('profileDone') === '1') nav.go(s.accountType === 'church' ? 'cprof' : 'find');
         else nav.go('signup');
+      }}>Continue</Button>
+    </>
+  );
+}
+
+/** Shown after sign-in only to Hub super admins: pick the view to
+ * continue in. The choice is remembered for the session and can be
+ * changed later from Profile (Switch view). */
+export function RoleChoiceScreen() {
+  const nav = useNav(), s = useSession();
+  const [choice, setChoice] = useState<'super' | 'individual'>('individual');
+  const opts: { id: 'super' | 'individual'; title: string; text: string; icon: 'shield' | 'user' }[] = [
+    { id: 'individual', title: 'Continue as individual', text: 'Use Hub as a member of your church: home, attendance, giving and your profile.', icon: 'user' },
+    { id: 'super', title: 'Continue as Hub super admin', text: 'Review church registrations and see every church on Hub.', icon: 'shield' },
+  ];
+  return (
+    <>
+      <FlowTitle title="How do you want to continue?" sub="You can switch later from your profile." onBack={nav.landing} />
+      {opts.map((o) => (
+        <button key={o.id} type="button" className={`opt${choice === o.id ? ' on' : ''}`} aria-pressed={choice === o.id} onClick={() => setChoice(o.id)}>
+          <div className="av"><Icon name={o.icon} /></div>
+          <div style={{ textAlign: 'left' }}><b>{o.title}</b><p className="m">{o.text}</p></div>
+        </button>
+      ))}
+      <Button onClick={() => {
+        if (choice === 'super') { s.setRole('super'); nav.tab('super', 'queue'); }
+        else if (getPending('hasChurch') === '1') { s.setRole('member'); nav.tab('member', 'home'); }
+        else { s.setRole('member'); nav.go('acct'); }
       }}>Continue</Button>
     </>
   );
@@ -237,8 +268,9 @@ export function LoginScreen() {
   const submit = async () => {
     setBusy(true);
     try {
-      const { role } = await api.auth.login({ identifier: id.trim(), password: pw, roleHint: DEMO_ENABLED ? hint : undefined });
+      const { role, roles } = await api.auth.login({ identifier: id.trim(), password: pw, roleHint: DEMO_ENABLED ? hint : undefined });
       s.signIn(role);
+      if (roles?.includes('super')) { setPending('hasChurch', '1'); nav.go('rolechoice'); return; }
       nav.tab(role, TABS[role][0].slug);
     } catch (e) { toast(`Couldn’t log in: ${e instanceof Error ? e.message : 'check your details'}`); } finally { setBusy(false); }
   };

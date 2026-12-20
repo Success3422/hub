@@ -12,7 +12,7 @@ export interface Bootstrap {
 }
 export interface GoogleResult {
   role: Role; profileComplete: boolean; name: string; phone: string;
-  accountType: AccountType | null; hasChurch: boolean;
+  accountType: AccountType | null; hasChurch: boolean; roles?: Role[];
 }
 export interface MyChurch { church: ChurchSummary; membership: 'approved' | 'pending'; since?: string; memberCount?: number }
 

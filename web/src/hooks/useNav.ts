@@ -4,7 +4,7 @@ import { useToast } from '../state/toast';
 import type { Role } from '../types';
 
 export type FlowId =
-  | 'acct' | 'signup' | 'verify' | 'login' | 'reset' | 'complete'
+  | 'acct' | 'rolechoice' | 'signup' | 'verify' | 'login' | 'reset' | 'complete'
   | 'cprof' | 'cver' | 'cpay' | 'cfund'
   | 'find' | 'join' | 'mych' | 'ann' | 'notif' | 'invite' | 'recap' | 'mg'
   | 'svc' | 'att' | 'inv' | 'set' | 'fnd' | 'verification' | 'newann'
